@@ -1,0 +1,10 @@
+[OK] Node.js: v24.19.0 (requires >=22.12)
+[OK] Electron dependency: package and runtime are installed
+[OK] Renderer bundle: renderer/bundle.js
+[OK] Example buffer: examples/welcome.md
+[OK] Neovim executable: C:\Users\DengYongjie\Documents\Codex\2026-10-10\zai\outputs\lazyvim-web-gui-demo\vendor\nvim\nvim-win64\bin\nvim.exe — NVIM v0.12.6
+[OK] LazyVim profile: 16.0.1; isolated config: C:\Users\DengYongjie\Documents\Codex\2026-10-10\zai\outputs\lazyvim-web-gui-demo\vendor\lazyvim\config\nvim
+[OK] LazyVim plugins: 32/32 locked plugins present
+[INFO] Selected backend profile: lazyvim
+
+7/7 checks passed.

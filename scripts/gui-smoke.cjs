@@ -1,0 +1,175 @@
+'use strict';
+
+// Full Electron + native Neovim integration test. Edit only a disposable copy.
+const { app, dialog } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const root = path.resolve(__dirname, '..');
+const output = path.resolve(process.env.LAZYWEB_QA_OUTPUT || path.join(root, '../../work/lazyweb-qa'));
+fs.mkdirSync(output, { recursive: true });
+const original = fs.readFileSync(path.join(root, 'examples/welcome.md'), 'utf8').replaceAll('\r\n', '\n').trimEnd();
+const fixture = path.join(output, 'qa-welcome.md');
+fs.writeFileSync(fixture, original + '\n');
+process.env.LAZYWEB_START_FILE = fixture;
+process.env.LAZYWEB_PROFILE = 'clean';
+app.setPath('userData', path.join(output, 'profile'));
+const report = [];
+const log = message => {
+  report.push(message);
+  fs.writeFileSync(path.join(output, 'report.txt'), report.join('\n') + '\n');
+};
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+let windowRef;
+let completed = false;
+let testFailed = false;
+const dialogResponses = [];
+const dialogCalls = [];
+dialog.showMessageBox = async (_win, options) => {
+  dialogCalls.push(options);
+  return { response: dialogResponses.shift() ?? 2 };
+};
+
+async function run(win) {
+  const evaluate = code => win.webContents.executeJavaScript(code);
+  const waitFor = async (expression, label) => {
+    const deadline = Date.now() + 6000;
+    while (Date.now() < deadline) {
+      if (await evaluate(expression)) { log('PASS ' + label); return; }
+      await delay(40);
+    }
+    throw new Error('Timeout: ' + label);
+  };
+  const press = (key, char = key.length === 1) => {
+    win.webContents.sendInputEvent({ type: 'keyDown', keyCode: key });
+    if (char) win.webContents.sendInputEvent({ type: 'char', keyCode: key });
+    win.webContents.sendInputEvent({ type: 'keyUp', keyCode: key });
+  };
+  const type = async text => { for (const key of text) { press(key); await delay(15); } };
+  const go = async line => {
+    await type(`${line}gg`);
+    await waitFor(`window.__qaBuffer?.cursorLine === ${line - 1}`, 'cursor at line ' + line);
+    await waitFor(`![...document.querySelectorAll('.inline-block')].some(e => +e.dataset.startLine <= ${line} && +e.dataset.endLine >= ${line})`, 'source uncovered at line ' + line);
+  };
+  const screenshot = async name => fs.writeFileSync(path.join(output, name + '.png'), (await win.webContents.capturePage()).toPNG());
+  await evaluate(`window.__qaModes=[];window.__qaEvents=[];window.__qaErrors=[];window.addEventListener('error',e=>window.__qaErrors.push(e.message)); window.lazyweb.onRedraw(b => { window.__qaEvents.push(b); const events=b.events||b; window.__qaModes.push(...(typeof events[0]==='string' ? [events] : events).filter(e=>e[0]==='mode_change')); }); window.lazyweb.onBuffer(b => { window.__qaBuffer = b; }); window.lazyweb.refreshBuffer();`);
+  await waitFor(`window.__qaBuffer?.text && document.querySelector('#mode-status').textContent === 'NORMAL'`, 'initial real backend + NORMAL');
+  await waitFor(`document.querySelector('.inline-mermaid svg text')?.textContent.length > 0`, 'Mermaid visible text labels');
+  await evaluate(`document.querySelector('#nvim-canvas').focus()`);
+  await go(9);
+  await screenshot('01-normal-list-source');
+  await go(17);
+  await screenshot('02-normal-formula-source');
+  press('i');
+  await waitFor(`document.querySelector('#mode-status').textContent === 'INSERT' && document.activeElement.id === 'ime-input'`, 'Insert mode has editable IME focus');
+  await type('xy');
+  await waitFor(`window.__qaBuffer.text.includes('xy')`, 'typed text reaches real buffer');
+  press('Enter', false);
+  await type('z');
+  await waitFor(`window.__qaBuffer.text.includes(${JSON.stringify('\nz')})`, 'new line edit updates buffer');
+  await screenshot('03-insert-edit-source');
+  press('Escape', false);
+  await waitFor(`document.querySelector('#mode-status').textContent === 'NORMAL' && document.activeElement.id === 'nvim-canvas'`, 'Escape restores Normal canvas focus');
+  press('u');
+  await waitFor(`window.__qaBuffer.text === ${JSON.stringify(original)}`, 'undo restores entire buffer');
+  await go(22);
+  await screenshot('04-block-formula-source');
+  await go(27);
+  await waitFor(`!!document.querySelector('.inline-math .katex')`, 'formula re-renders after leaving');
+  await go(30);
+  await waitFor(`!document.querySelector('.inline-mermaid')`, 'Mermaid source revealed');
+  await go(17);
+  await waitFor(`document.querySelector('.inline-mermaid svg text')?.textContent.length > 0`, 'Mermaid re-renders after leaving');
+  await go(44);
+  await waitFor(`window.__qaBuffer.viewport.topLine > 0`, 'scroll updates actual viewport');
+  await waitFor(`![...document.querySelectorAll('.inline-block')].some(e => parseFloat(e.style.top) < 0)`, 'scroll overlays stay inside viewport');
+  await screenshot('05-scrolled-table-source');
+  await go(9);
+  press('i'); press('q'); press('Escape', false); press('u');
+  await waitFor(`window.__qaBuffer.text === ${JSON.stringify(original)} && document.querySelector('#mode-status').textContent === 'NORMAL'`, 'rapid i / type / Escape / undo round trip');
+  await go(17);
+  await screenshot('06-final-formula-source');
+  press('v');
+  await waitFor(`document.querySelector('#mode-status').textContent === 'VISUAL' && !document.querySelector('.inline-block')`, 'Visual selection uses unobscured native grid');
+  press('j');
+  press('Escape', false);
+  await waitFor(`document.querySelector('#mode-status').textContent === 'NORMAL' && !!document.querySelector('.inline-block')`, 'leaving Visual restores inline rendering');
+  await type(':vsplit'); press('Enter', false);
+  await waitFor(`window.__qaBuffer.inlineAllowed === false && !document.querySelector('.inline-block')`, 'split windows keep native grids visible');
+  await type(':only'); press('Enter', false);
+  await waitFor(`window.__qaBuffer.inlineAllowed === true && !!document.querySelector('.inline-block')`, 'single window restores inline rendering');
+  await type(':echo 42');
+  await waitFor(`document.querySelector('#mode-status').textContent === 'COMMAND'`, 'command mode entered');
+  await delay(150);
+  await waitFor(`document.querySelector('#cursor-overlay').getBoundingClientRect().top >= document.querySelector('#nvim-canvas').getBoundingClientRect().bottom - 38`, 'command cursor remains on command line after snapshot');
+  await screenshot('08-command-cursor');
+  press('Escape', false);
+  await waitFor(`document.querySelector('#mode-status').textContent === 'NORMAL'`, 'command Escape restores Normal');
+  win.setSize(1000, 700);
+  await waitFor(`document.querySelector('#grid-status').textContent.startsWith('109')`, 'narrow window resized');
+  await go(1);
+  await go(17);
+  await waitFor(`window.__qaBuffer.lineLayout.some(l => l.endRow-l.row > 1)`, 'wrapped source lines measured by Neovim');
+  await waitFor(`[...document.querySelectorAll('.inline-block')].every(e => { const p=window.__qaBuffer.lineLayout.find(l=>l.line===+e.dataset.startLine-1);return p && parseFloat(e.style.top)===p.row*19; })`, 'overlays align to real wrapped screen rows');
+  await screenshot('07-narrow-wrapped-source');
+  press('i');
+  await waitFor(`document.activeElement.id === 'ime-input'`, 'Chinese text input focus');
+  win.webContents.insertText('中文测试');
+  await waitFor(`window.__qaBuffer.text.includes('中文测试')`, 'Chinese text committed to real buffer');
+  press('Escape', false);
+  await waitFor(`document.querySelector('#mode-status').textContent === 'NORMAL'`, 'Normal after Chinese input');
+  await type(':w'); press('Enter', false);
+  await waitFor(`window.__qaBuffer.modified === false`, 'write command clears modified state');
+  assert(fs.readFileSync(fixture, 'utf8').includes('中文测试'));
+  log('PASS saved Chinese content verified on disk');
+  press('u');
+  await waitFor(`window.__qaBuffer.text === ${JSON.stringify(original)}`, 'undo Chinese insertion');
+  await type(':w'); press('Enter', false);
+  await waitFor(`window.__qaBuffer.modified === false`, 'restore test fixture');
+  fs.writeFileSync(path.join(output, 'events.json'), JSON.stringify(await evaluate(`({events:window.__qaEvents,errors:window.__qaErrors})`), null, 2));
+  const pixels = await evaluate(`(() => {const c=document.querySelector('#nvim-canvas'); return {width:c.width,height:c.height};})()`);
+  assert(pixels.width > 0 && pixels.height > 0);
+  assert.deepEqual(await evaluate('window.__qaErrors'), [], 'No renderer errors');
+  press('i'); await delay(80); await type('close-test'); press('Escape', false);
+  await waitFor(`window.__qaBuffer.modified === true`, 'dirty buffer before close');
+  dialogResponses.push(2);
+  win.close();
+  const deadline = Date.now() + 3000;
+  while (!dialogCalls.length && Date.now() < deadline) await delay(40);
+  assert(dialogCalls.length && !win.isDestroyed(), 'Cancel preserves editor');
+  assert.equal(fs.readFileSync(fixture, 'utf8').trimEnd(), original);
+  log('PASS cancel closing preserves unsaved buffer');
+  await delay(80);
+  dialogResponses.push(0);
+  win.once('closed', () => {
+    try {
+      assert(fs.readFileSync(fixture, 'utf8').includes('close-test'));
+      log('PASS save-and-close verified on disk');
+      log('PASS all full-GUI checks');
+    } catch (error) { testFailed = true; log('FAIL ' + error.message); }
+    completed = true;
+  });
+  win.close();
+}
+
+app.on('browser-window-created', (_event, win) => {
+  windowRef = win;
+  win.webContents.once('did-finish-load', () => {
+    run(win).catch(async error => {
+      testFailed = true;
+      log('FAIL ' + (error.stack || error));
+      try { log('STATE ' + JSON.stringify(await win.webContents.executeJavaScript(`({buffer:window.__qaBuffer, modeChanges:window.__qaModes, mode:document.querySelector('#mode-status').textContent, focus:document.activeElement.id})`))); } catch {}
+      try { fs.writeFileSync(path.join(output, 'failure.png'), (await win.webContents.capturePage()).toPNG()); } catch {}
+      completed = true;
+      await win.webContents.executeJavaScript(`window.lazyweb.input('<Esc>:qa!<CR>')`).catch(() => {});
+    });
+  });
+});
+setTimeout(() => {
+  if (completed) return;
+  testFailed = true;
+  log('FAIL timed out after 60 seconds');
+  windowRef?.webContents.executeJavaScript(`window.lazyweb.input('<Esc>:qa!<CR>')`).catch(() => app.exit(1));
+}, 60000).unref();
+app.on('will-quit', () => { if (testFailed) app.exit(1); });
+require('../main.cjs');

@@ -1,0 +1,26 @@
+'use strict';
+
+const { contextBridge, ipcRenderer } = require('electron');
+
+const listeners = new Map();
+
+function subscribe(channel, callback) {
+  if (typeof callback !== 'function') return () => {};
+  const wrapped = (_event, payload) => callback(payload);
+  listeners.set(callback, wrapped);
+  ipcRenderer.on(channel, wrapped);
+  return () => {
+    ipcRenderer.removeListener(channel, wrapped);
+    listeners.delete(callback);
+  };
+}
+
+contextBridge.exposeInMainWorld('lazyweb', Object.freeze({
+  input: (keys) => ipcRenderer.send('nvim:input', String(keys)),
+  resize: (columns, rows) => ipcRenderer.send('nvim:resize', { columns, rows }),
+  mouse: (payload) => ipcRenderer.send('nvim:mouse', payload),
+  refreshBuffer: () => ipcRenderer.invoke('nvim:refresh-buffer'),
+  onRedraw: (callback) => subscribe('nvim:redraw', callback),
+  onBuffer: (callback) => subscribe('nvim:buffer', callback),
+  onStatus: (callback) => subscribe('nvim:status', callback),
+}));

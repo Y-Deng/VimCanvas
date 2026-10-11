@@ -1,0 +1,37 @@
+LazyWeb 0.2.1 — 版本备份与恢复
+
+备份范围
+包含源码、npm 锁文件、示例、字体及许可证、自动测试、验证报告和截图。
+config/lazyvim 保存本机已验证的 LazyVim 配置完整副本及 lazy-lock.json；
+其中 LazyVim starter 的 Apache 2.0 LICENSE 随配置保留。
+当前可运行配置仍在 vendor/lazyvim/config/nvim，备份操作不改变运行行为。
+
+不纳入 Git
+node_modules、编译产物、vendor 中的第三方程序/插件检出、下载包、缓存、
+日志、编辑历史、交换文件、凭据与临时工作目录。
+这是源码和配置备份，不是 Windows 运行环境的完整磁盘镜像。
+GitHub 仓库应保持 PRIVATE；截图和旧测试记录含本机路径。
+
+Windows 恢复（在仓库根目录，用 PowerShell 执行）
+1. 安装 Node.js >=22.12、Git；执行 npm ci。
+2. 执行 node scripts/restore-lazyvim-config.cjs。
+   此命令只在目标配置不存在时复制；已有不同配置时拒绝覆盖。
+3. 执行 powershell -ExecutionPolicy Bypass -File scripts/install-nvim.ps1 -Version v0.12.6。
+4. 执行 powershell -ExecutionPolicy Bypass -File scripts/install-tools.ps1。
+5. 执行 npm run lazyvim -- --headless "+Lazy! restore" +qa。
+   保留 config/lazyvim/lazy-lock.json 作为原始已验证插件提交记录。
+6. 运行 npm start。首次插件启动可能需要联网下载 Blink、Treesitter、Mason 工具。
+   Treesitter 编译需要可用 C 编译器；当前验证机器使用已安装 LLVM Clang。
+   LuaLS 版本为 3.19.1；其他 Mason/解析器资产并未做离线归档，后续下载可能变化。
+7. 执行 npm run check、npm run test:protocol、npm run test:lazyvim 重新验证。
+   新机器恢复未在本次备份中完成全套实机验证，不保证未安装的系统依赖自动补齐。
+
+后续更新配置
+如果修改了 vendor/lazyvim/config/nvim，需同步 config/lazyvim（不要复制 .git），
+然后执行 node scripts/restore-lazyvim-config.cjs --check，确认备份与运行配置一致。
+Git 提交不会自动包含 vendor 下的修改。
+
+Git 备份
+main 为开发分支，v0.2.1 为本次基线标签。
+Git bundle 可用 git clone <bundle文件路径> <新目录> 恢复本地源码和标签。
+GitHub 远程地址、私密属性与提交校验结果，以最终交付信息为准。

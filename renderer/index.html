@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <title>LazyWeb</title>
+    <link rel="stylesheet" href="bundle.css">
+    <link rel="stylesheet" href="app.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">λ</span>
+        <span>LazyWeb</span>
+        <span class="prototype-badge">DEMO</span>
+      </div>
+      <div id="file-path" class="file-path">正在连接 Neovim…</div>
+      <button id="preview-toggle" class="toolbar-button" type="button" aria-pressed="true">行内渲染：开</button>
+    </header>
+
+    <main id="workspace" class="workspace">
+      <section class="editor-pane" aria-label="Neovim 编辑器">
+        <div id="canvas-shell" class="canvas-shell">
+          <canvas id="nvim-canvas" tabindex="0" aria-label="Neovim 网格"></canvas>
+          <div id="inline-preview" class="inline-preview" aria-hidden="true"></div>
+          <div id="cursor-overlay" class="cursor-overlay" data-mode="normal" aria-hidden="true"></div>
+          <textarea id="ime-input" class="ime-input" aria-label="Neovim 键盘输入" spellcheck="false" autocomplete="off"></textarea>
+          <div id="launch-error" class="launch-error" hidden></div>
+        </div>
+        <footer class="statusbar">
+          <span id="connection-status" data-level="info">启动中</span>
+          <span id="mode-status">--</span>
+          <span id="source-status">源码</span>
+          <span id="cursor-status">Ln 1, Col 1</span>
+          <span id="grid-status">90 × 30</span>
+        </footer>
+      </section>
+    </main>
+
+    <script src="bundle.js"></script>
+  </body>
+</html>

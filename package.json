@@ -1,0 +1,34 @@
+{
+  "name": "lazyvim-web-gui-demo",
+  "version": "0.2.1",
+  "private": true,
+  "description": "A real Neovim/LazyVim backend with a web-rendered Electron GUI and rich Markdown preview.",
+  "main": "main.cjs",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build:renderer": "esbuild src/renderer.js --bundle --outfile=renderer/bundle.js --format=iife --platform=browser --target=chrome130 --loader:.woff=dataurl --loader:.woff2=dataurl --loader:.ttf=dataurl --loader:.svg=dataurl",
+    "build": "npm run build:renderer",
+    "start": "npm run build:renderer && node scripts/run-electron.cjs .",
+    "check": "node scripts/check-demo.cjs",
+    "test:protocol": "node scripts/protocol-smoke.cjs",
+    "test:preview": "node scripts/preview-smoke.cjs",
+    "test:inline": "node scripts/inline-smoke.cjs",
+    "test:gui": "npm run build:renderer && node scripts/run-electron.cjs scripts/gui-smoke.cjs",
+    "test:lazyvim": "npm run build:renderer && node scripts/run-electron.cjs scripts/lazyvim-gui-smoke.cjs",
+    "lazyvim": "node scripts/lazyvim-cli.cjs"
+  },
+  "dependencies": {
+    "dompurify": "latest",
+    "katex": "latest",
+    "marked": "latest",
+    "marked-katex-extension": "latest",
+    "mermaid": "latest",
+    "neovim": "latest"
+  },
+  "devDependencies": {
+    "electron": "latest",
+    "esbuild": "latest"
+  }
+}

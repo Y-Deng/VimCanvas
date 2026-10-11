@@ -1,0 +1,168 @@
+{
+  "messages": "\n1 change; before #1  1 second ago\n1 change; before #2  0 seconds ago",
+  "plugins": {
+    "grug-far.nvim": {
+      "installed": true,
+      "loaded": false,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/grug-far.nvim"
+    },
+    "which-key.nvim": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/which-key.nvim"
+    },
+    "flash.nvim": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/flash.nvim"
+    },
+    "persistence.nvim": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/persistence.nvim"
+    },
+    "nvim-ts-autotag": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/nvim-ts-autotag"
+    },
+    "gitsigns.nvim": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/gitsigns.nvim"
+    },
+    "nvim-treesitter": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/nvim-treesitter"
+    },
+    "snacks.nvim": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/snacks.nvim"
+    },
+    "nvim-lspconfig": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/nvim-lspconfig"
+    },
+    "noice.nvim": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/noice.nvim"
+    },
+    "mini.pairs": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/mini.pairs"
+    },
+    "blink.cmp": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/blink.cmp"
+    },
+    "ts-comments.nvim": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/ts-comments.nvim"
+    },
+    "friendly-snippets": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/friendly-snippets"
+    },
+    "bufferline.nvim": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/bufferline.nvim"
+    },
+    "lazydev.nvim": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/lazydev.nvim"
+    },
+    "trouble.nvim": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/trouble.nvim"
+    },
+    "nvim-treesitter-textobjects": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/nvim-treesitter-textobjects"
+    },
+    "mini.icons": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/mini.icons"
+    },
+    "tokyonight.nvim": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/tokyonight.nvim"
+    },
+    "mini.ai": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/mini.ai"
+    },
+    "LazyVim": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/LazyVim"
+    },
+    "mason.nvim": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/mason.nvim"
+    },
+    "catppuccin": {
+      "installed": true,
+      "loaded": false,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/catppuccin"
+    },
+    "plenary.nvim": {
+      "installed": true,
+      "loaded": false,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/plenary.nvim"
+    },
+    "mason-lspconfig.nvim": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/mason-lspconfig.nvim"
+    },
+    "todo-comments.nvim": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/todo-comments.nvim"
+    },
+    "conform.nvim": {
+      "installed": true,
+      "loaded": false,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/conform.nvim"
+    },
+    "lualine.nvim": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/lualine.nvim"
+    },
+    "nui.nvim": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/nui.nvim"
+    },
+    "nvim-lint": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/nvim-lint"
+    },
+    "lazy.nvim": {
+      "installed": true,
+      "loaded": true,
+      "dir": "C:/Users/DengYongjie/Documents/codex/2026-10-10/zai/outputs/lazyvim-web-gui-demo/vendor/lazyvim/data/nvim-data/lazy/lazy.nvim"
+    }
+  },
+  "data": "C:\\Users\\DengYongjie\\Documents\\codex\\2026-10-10\\zai\\outputs\\lazyvim-web-gui-demo\\vendor\\lazyvim\\data\\nvim-data",
+  "config": "C:\\Users\\DengYongjie\\Documents\\codex\\2026-10-10\\zai\\outputs\\lazyvim-web-gui-demo\\vendor\\lazyvim\\config\\nvim",
+  "version": "16.0.1"
+}

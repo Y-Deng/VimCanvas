@@ -1,0 +1,56 @@
+PASS initial real backend + NORMAL
+PASS Mermaid visible text labels
+PASS cursor at line 9
+PASS source uncovered at line 9
+PASS cursor at line 17
+PASS source uncovered at line 17
+PASS Insert mode has editable IME focus
+PASS typed text reaches real buffer
+PASS new line edit updates buffer
+PASS Escape restores Normal canvas focus
+PASS undo restores entire buffer
+PASS cursor at line 22
+PASS source uncovered at line 22
+PASS cursor at line 27
+PASS source uncovered at line 27
+PASS formula re-renders after leaving
+PASS cursor at line 30
+PASS source uncovered at line 30
+PASS Mermaid source revealed
+PASS cursor at line 17
+PASS source uncovered at line 17
+PASS Mermaid re-renders after leaving
+PASS cursor at line 44
+PASS source uncovered at line 44
+PASS scroll updates actual viewport
+PASS scroll overlays stay inside viewport
+PASS cursor at line 9
+PASS source uncovered at line 9
+PASS rapid i / type / Escape / undo round trip
+PASS cursor at line 17
+PASS source uncovered at line 17
+PASS Visual selection uses unobscured native grid
+PASS leaving Visual restores inline rendering
+PASS split windows keep native grids visible
+PASS single window restores inline rendering
+PASS command mode entered
+PASS command cursor remains on command line after snapshot
+PASS command Escape restores Normal
+PASS narrow window resized
+PASS cursor at line 1
+PASS source uncovered at line 1
+PASS cursor at line 17
+PASS source uncovered at line 17
+PASS wrapped source lines measured by Neovim
+PASS overlays align to real wrapped screen rows
+PASS Chinese text input focus
+PASS Chinese text committed to real buffer
+PASS Normal after Chinese input
+PASS write command clears modified state
+PASS saved Chinese content verified on disk
+PASS undo Chinese insertion
+PASS restore test fixture
+PASS dirty buffer before close
+PASS cancel closing preserves unsaved buffer
+PASS save-and-close verified on disk
+PASS all full-GUI checks

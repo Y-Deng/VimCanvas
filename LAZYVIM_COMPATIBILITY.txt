@@ -1,0 +1,89 @@
+LazyWeb 0.2.1 — LazyVim 安装与适配检查（含禅模式修复）
+检查日期：2026-10-11
+检查环境：Windows 11，本机 Electron + 便携 Neovim；未测试 Linux / WSL2。
+
+结论
+已安装真正的 LazyVim，并将其设为 Windows 本机 Demo 的默认配置。
+本轮检查覆盖常用交互，不代表全部插件和全部语言生态均已兼容。
+按键由同一个真实 Neovim 处理；LazyVim 没有被替换成前端 Vim 模拟器。
+
+一、安装范围
+Neovim：0.12.6，沿用项目便携版。
+LazyVim：16.0.1，官方 starter，32 个插件均已安装并写入 lazy-lock.json。
+starter 初始提交：803bc181d7c0d6d5eeba9274d9be49b287294d99。
+配置：vendor/lazyvim/config/nvim
+插件：vendor/lazyvim/data/nvim-data/lazy
+状态、缓存和 Mason 工具：vendor/lazyvim 下独立存放。
+
+已装 LuaLS 3.19.1、Stylua、shfmt、Blink 原生模糊匹配库。
+Treesitter health 列出 27 种语言支持，其中部分仅为查询库，不是独立 parser。
+附带工具：fd 10.5.0、ripgrep 15.2.0、tree-sitter 0.27.1、
+          fzf 0.74.5、lazygit 0.66.0。
+附带 Nerd Symbols 字体及许可证，只在 Demo 内使用。
+
+没有覆盖个人 %LOCALAPPDATA%/nvim，没有修改系统 PATH 或全局 Git 配置。
+本次安装不会自动影响 WSL 中的 Neovim。
+
+二、常用交互的检查范围
+1. 普通/插入模式、移动、编辑、Esc、撤销；光标进入公式时显示源码，离开恢复 KaTeX。
+2. Mermaid SVG 实际生成，检查可见文字标签，不仅检查 SVG 容器存在。
+3. Space 打开 which-key；Space f f 搜索并打开真实文件；Space e 打开 Explorer。
+4. LuaLS 初始化并提供真实 LSP 补全候选；Blink 菜单、函数说明、选择/接受候选。
+5. 函数参数片段的 Select 模式及替换输入。
+6. Noice 命令浮窗、:Lazy 插件管理器。
+7. 无插件基础 GUI 回归：换行与撤销、快速模式切换、Visual、分屏回退、
+   软换行定位、中文文本提交、保存、取消关闭、保存后退出。
+8. Space u z 禅模式：KaTeX/Mermaid、居中位置对齐、点击显示源码、插入/撤销、
+   移出源码恢复渲染、which-key 遮挡保护、窄窗口缩放及退出禅模式后还原。
+
+最终通过/失败以同目录 qa-lazyvim/report.txt 和 base-gui-report.txt 为准。
+GUI 测试使用真实 Electron 键盘事件，后端状态和 DOM 联合断言；测试文件为工作区副本。
+截图保存在 qa-lazyvim；health.txt 为真实 LazyVim / Blink / Treesitter 检查结果。
+本轮 health 无 ERROR，Blink 有关于动态 provider 启用状态的一条说明性 WARNING。
+GUI 回归不等于完整的系统输入法候选窗、全部终端程序或所有插件组合测试。
+
+三、本轮安装与适配调整
+- Windows 使用项目内 XDG 配置/数据/状态/缓存，并在连接栏显示 [lazyvim]。
+- 针对本机深层路径，关闭 Windows Lua 字节码文件缓存，并对子进程启用 Git longpaths。
+- 核心插件禁用不需要的 Git 子模块递归；未改动第三方插件源码。
+- Windows LuaLS 直接启动 Mason 包内 exe，规避本机 .cmd 启动链路报错。
+- Canvas 使用嵌入的 Nerd Symbols 字体补齐图标。
+- 补齐 Select 模式识别、状态显示和文本输入，避免补全参数占位符被当成 Normal。
+- 测试等待真实补全/片段状态，不把预插入的候选文本当成已接受完成。
+- 0.2.1：识别 Snacks 禅模式的编辑浮窗，忽略其底层父窗口与背景；上层浮窗
+  仍保留遮挡保护。窗口位置与宽度变化纳入渲染缓存键，防止居中/缩放后错位。
+- 0.2.1：单网格鼠标事件使用 grid=0，由 Neovim 定位最上层窗口，避免点击禅模式
+  文本却进入底层窗口。未修改第三方 Snacks 插件代码。
+
+四、已知限制与使用提示
+首次打开 Lua 文件，LuaLS 初始化后仍需数秒索引标准库；若过早触发补全只出现
+文本/片段候选，稍后重新输入或按 Ctrl+Space 触发。测试为首次索引预留 5 秒。
+
+当前是单网格合成：普通分屏、插件浮窗和补全菜单出现时，Web 富内容层暂时隐藏，
+由 Neovim 原生网格显示。Snacks 禅模式已单独适配，不再因其背景窗口而禁用渲染；
+高于禅模式的菜单/通知仍触发暂时回退。尚不是通用多窗口富文本合成。
+公式和 Mermaid 仍受原源码块网格高度约束，大图可能缩放；不是可变行高编辑器。
+没有完成 Linux / WSL2 实机回归，也未逐项测试 LazyGit 的交互式终端功能、
+其他编程语言 LSP、全部 LazyExtras、系统剪贴板桥或所有 IME 候选窗。
+默认 -n 禁用 swap，避免 E325 阻断；异常崩溃仍可能丢失未保存修改，请及时 :w。
+
+五、启动与维护
+双击 START_DEMO.cmd，或在项目目录 npm start。
+底部连接信息应为“已连接 [lazyvim]”。
+Space：快捷键提示；Space f f：搜索文件；Space e：文件树；:Lazy：插件列表。
+补全：Ctrl+Space 触发，Ctrl+n/Ctrl+p 选择，Ctrl+y 接受；参数被选中时直接输入替换。
+
+LAZYWEB_PROFILE=clean 使用无插件配置；user 使用个人配置；lazyvim 使用本项目配置。
+PowerShell 示例：$env:LAZYWEB_PROFILE = "lazyvim"; npm start
+命令行维护：npm run lazyvim -- --headless "+Lazy! restore" +qa
+不要无差别升级后仍把本报告视为新版本测试证据。
+
+检查命令：npm run check / test:inline / test:preview / test:protocol
+GUI 检查：npm run test:gui / npm run test:lazyvim
+若自动化宿主限制启动 Electron，请在普通用户桌面终端运行 GUI 检查。
+
+官方来源
+https://www.lazyvim.org/installation
+https://github.com/LazyVim/starter
+https://github.com/LazyVim/LazyVim
+https://github.com/LuaLS/lua-language-server/releases

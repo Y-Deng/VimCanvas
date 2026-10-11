@@ -1,0 +1,49 @@
+PASS real buffer loaded
+PASS LazyVim core and Space leader loaded
+PASS Mermaid rendered with LazyVim
+PASS Space u z opens real Snacks Zen
+PASS Zen keeps formulas and Mermaid rendered
+PASS Zen overlays align with centered editor text area
+PASS clicking formula in Zen reveals its source without exiting Zen
+PASS INSERT mode
+PASS NORMAL mode
+PASS Zen Insert Escape undo preserves original buffer
+PASS Zen restores formula after leaving source
+PASS which-key opens above Zen
+PASS Zen overlays do not obscure higher plugin popups
+PASS closing Zen popup restores rendering
+PASS Zen renders after narrow resize
+PASS resized Zen overlays stay aligned
+PASS Zen restores full-size rich content
+PASS Space u z exits Zen
+PASS leaving Zen restores normal rich rendering
+PASS leaving Zen resets overlay horizontal position
+PASS Normal movement reveals formula source
+PASS INSERT mode
+PASS NORMAL mode
+PASS Insert Escape undo round trip
+PASS leaving formula restores rich rendering
+PASS Space opens which-key
+PASS which-key is not covered by Web overlays
+PASS Space f f opens file picker
+PASS file picker remains unobscured
+PASS file picker filters real files
+PASS picker Enter opens selected file
+PASS Lua LSP initializes with completion capability
+PASS INSERT mode
+PASS Blink completion menu has candidates
+PASS completion includes real Lua LSP candidates
+PASS Ctrl n / Ctrl y expands a real LSP function snippet
+PASS SELECT mode
+PASS INSERT mode
+PASS typing replaces selected snippet parameter
+PASS NORMAL mode
+PASS COMMAND mode
+PASS Noice floating command line opens
+PASS Noice is not covered by Web overlays
+PASS NORMAL mode
+PASS Space e opens Explorer
+PASS Lazy plugin manager opens
+PASS no renderer exceptions
+PASS no Neovim plugin exceptions
+PASS all LazyVim GUI checks
