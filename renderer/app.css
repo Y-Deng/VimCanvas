@@ -311,6 +311,7 @@ body {
   cursor: text;
 }
 .image-description { flex: 0 0 auto; max-height: 38px; overflow: hidden; }
+.image-description:empty { display: none; }
 .image-description:has(> p:empty) { display: none; }
 .image-gallery { display: flex; gap: 10px; min-height: 0; flex: 1; }
 .image-gallery figure {
@@ -331,6 +332,33 @@ body {
   display: grid; place-content: center; color: #eed49f;
   border: 1px dashed #455469; border-radius: 5px; background: #18212d;
 }
+.inline-block.inline-latex-math, .inline-block.inline-latex-inline {
+  pointer-events: auto;
+  cursor: text;
+  padding: 6px 10px;
+  overflow: auto;
+}
+.inline-block[data-source-anchor] { pointer-events: auto; cursor: text; }
+.inline-block.inline-latex-inline {
+  display: block;
+  white-space: pre-wrap;
+  line-height: 2;
+}
+.inline-latex-math .katex-display { overflow: visible; }
+.inline-block.inline-latex-heading { padding: 4px 10px; overflow: auto; }
+.inline-latex-heading :is(h1, h2, h3, h4, h5, h6) {
+  margin: 0;
+  width: 100%;
+  font-weight: 750;
+  line-height: 1.25;
+  color: #c6a0f6;
+  overflow-wrap: anywhere;
+}
+.inline-latex-heading h1 { font-size: 22px; }
+.inline-latex-heading h2 { font-size: 19px; }
+.inline-latex-heading h3 { font-size: 17px; }
+.inline-latex-heading h4 { font-size: 16px; }
+.inline-latex-heading :is(h5, h6) { font-size: 14px; }
 @font-face {
   font-family: "LazyWeb Symbols";
   src: url("./fonts/SymbolsNerdFontMono-Regular.ttf") format("truetype");

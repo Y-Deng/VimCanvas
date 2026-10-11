@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('lazyweb', Object.freeze({
   refreshBuffer: () => ipcRenderer.invoke('nvim:refresh-buffer'),
   loadImage: (payload) => ipcRenderer.invoke('nvim:load-image', payload),
   setImageLayout: (payload) => ipcRenderer.invoke('nvim:image-layout', payload),
+  setPreviewLayout: (payload) => ipcRenderer.invoke('nvim:preview-layout', payload),
   onRedraw: (callback) => subscribe('nvim:redraw', callback),
   onBuffer: (callback) => subscribe('nvim:buffer', callback),
   onStatus: (callback) => subscribe('nvim:status', callback),

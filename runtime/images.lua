@@ -1,4 +1,5 @@
--- Image height is presentation-only: no blank lines are inserted in the file.
+-- Shared preview layout (legacy filename retained for 0.2.x protocol tests).
+-- Formula/image height is presentation-only; the source buffer is never edited.
 local M = { ns = vim.api.nvim_create_namespace('lazyweb.images'), rows = {}, plan = nil }
 local signature = ''
 local marked_buffer = nil
@@ -32,9 +33,9 @@ function M.refresh()
   if p and p.enabled and p.bufferId == buf
       and p.changedtick == vim.api.nvim_buf_get_changedtick(buf) and M.allowed(win) then
     local cursor = vim.api.nvim_win_get_cursor(win)[1] - 1
-    local count = math.max(2, math.min(11, math.floor(vim.api.nvim_win_get_height(win) / 2)))
     for _, range in ipairs(p.ranges) do
       if cursor < range.start or cursor > range['end'] then
+        local count = math.max(1, math.min(range.extraRows or 11, math.floor(vim.api.nvim_win_get_height(win) / 2)))
         wanted[#wanted + 1] = { range['end'], count }
         rows[tostring(range['end'])] = count
       end
@@ -61,6 +62,7 @@ function M.set_plan(p)
   local buf = vim.api.nvim_get_current_buf()
   if type(p) ~= 'table' or p.bufferId ~= buf
       or p.changedtick ~= vim.api.nvim_buf_get_changedtick(buf) then return false end
+  if type(p.enabled) ~= 'boolean' then return false end
   if type(p.ranges) ~= 'table' or #p.ranges > 256 then return false end
   local last = -1
   local length = vim.api.nvim_buf_line_count(buf)
@@ -68,6 +70,8 @@ function M.set_plan(p)
     if type(r) ~= 'table' or type(r.start) ~= 'number' or type(r['end']) ~= 'number'
       or r.start % 1 ~= 0 or r['end'] % 1 ~= 0 or r.start <= last
       or r['end'] < r.start or r['end'] >= length then return false end
+    if r.extraRows ~= nil and (type(r.extraRows) ~= 'number' or r.extraRows % 1 ~= 0
+        or r.extraRows < 1 or r.extraRows > 11) then return false end
     last = r['end']
   end
   M.plan = p
@@ -83,4 +87,5 @@ vim.api.nvim_create_autocmd({ 'CursorMoved', 'CursorMovedI', 'ModeChanged', 'Tex
     M.refresh()
   end })
 _G.lazyweb_images = M
+_G.lazyweb_preview = M
 return true

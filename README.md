@@ -1,8 +1,24 @@
-# LazyWeb GUI Demo 0.2.4
+# LazyWeb GUI Demo 0.3.0
 
-这是一个可运行的垂直切片：**真实 Neovim/LazyVim 负责编辑语义，Electron + Canvas 负责字符网格，浏览器 DOM 把 Markdown/KaTeX/Mermaid 直接渲染到对应源码行上**。
+这是一个可运行的垂直切片：**真实 Neovim/LazyVim 负责编辑语义，Electron + Canvas 负责字符网格，浏览器 DOM 把 Markdown 或 LaTeX 公式/图片直接渲染到对应源码行上**。
 
-它不是 Monaco/CodeMirror 加 Vim 键位模拟。画面来自 Neovim UI protocol 的 `ext_linegrid`，键盘和鼠标事件会回送给同一个 `nvim --embed` 进程。光标在 Normal、Insert 或 Replace 模式进入富内容块时，该块会隐藏 Web 覆盖层并显示未 conceal 的原始 Markdown；光标移出后恢复行内渲染。
+它不是 Monaco/CodeMirror 加 Vim 键位模拟。画面来自 Neovim UI protocol 的 `ext_linegrid`，键盘和鼠标事件会回送给同一个 `nvim --embed` 进程。光标在 Normal、Insert 或 Replace 模式进入富内容块时，该块会隐藏 Web 覆盖层并显示未 conceal 的原始源码；光标移出后恢复行内渲染。
+
+## 0.3.0 LaTeX 原位预览与可插拔格式
+
+先保存内容并关闭旧窗口，再双击 `START_LATEX_DEMO.cmd`，打开 `examples/welcome.tex`。也可在项目目录执行 `npm start -- examples/welcome.tex`，或在现有窗口中用 `:edit examples/welcome.tex` 打开示例（新代码仍须重启加载）。
+
+- 支持 `$...$`、`\(...\)` 行内公式，独立的 `$$...$$`、`\[...\]` 公式块，以及 `equation`、`align`、`gather` 和对应星号环境。不模拟整篇文档的自动编号。
+- `\part`、`\chapter`、`\section`、`\subsection`、`\subsubsection`、`\paragraph`、`\subparagraph` 标题加粗并区分字号；支持星号、可选短标题、多行标题和尾随 `\label`，预览显示完整标题，不生成编号。标题内简单行内公式也可预览；进入标题块恢复源码。
+- 支持导言区中简单的 `\newcommand{\name}{...}` 以及 `\newcommand{\name}[1]{...#1...}` 宏。宏改变会使公式缓存失效。复杂 TeX 宏展开、跨文件定义和引用不在本轮范围。
+- `\includegraphics[width=\textwidth]{images/result.png}` 复用安全的本地图片加载器；目前要写完整图片扩展名，图片放在当前 `.tex` 同目录或子目录。宽高选项暂不用于 TeX 排版，图片按预览区域等比缩放。SVG 可在浏览器预览，但不代表普通 TeX 引擎能直接编译 SVG。
+- 光标进入公式整行/块时立即恢复源码，按 `i` 编辑，按 `Esc` 后移出该块恢复预览。点击公式或图片定位到其源码起始行，不将排版后的字符位置误当作 TeX 列号。
+- 不支持或不完整的公式保留原生源码；底栏提示保留源码的数量，悬停查看首个诊断。注释、verbatim/minted/lstlisting 等区域不渲染。
+- Markdown 与 LaTeX 已注册为独立格式提供器，共享光标显隐、缓存、图片安全桥接和 Neovim 虚拟行布局。插件接口、启停方式与限制见 [PREVIEW_PLUGINS.txt](PREVIEW_PLUGINS.txt)。这是开发者级可插拔接口，不是在线插件市场。
+
+这一版不需要 TeX 发行版；不编译整篇 PDF，不执行 `\input`、shell 命令或 TikZ，不支持文献/交叉引用排版。未支持的正文命令仍为源码，标题内未知命令也会回退源码。行内公式暂限单行，复杂内容可保持源码或使用独立公式块。
+
+验证命令：`npm run test:latex`、`npm run test:latex-lazyvim`、`npm run test:renderer-state`。桌面测试为 `npm run test:latex-gui`，通过后截图/报告写入工作目录 `work/lazyweb-latex-gui`。本轮解析、状态机与真实 Neovim/LazyVim 禅模式测试通过，但自动化环境的 Electron 在载入应用前退出，**GUI 视觉验收仍待正常桌面运行**。没有将旧截图当成本版验证。
 
 ## 0.2.4 本地图片
 
@@ -48,7 +64,7 @@
 
 本轮已完成缓存、绘制状态机和真实 Neovim 协议测试；自动化环境无法启动 Electron，因此 **0.2.2 的桌面像素级和 LazyVim GUI 全流程回归仍待在正常桌面执行**。用户已确认桌面启动器可以正常打开。耗时数据及验证边界见 [PERFORMANCE_RESULTS.txt](PERFORMANCE_RESULTS.txt)。
 
-保存未写入的内容后关闭旧窗口，再运行 `START_DEMO.cmd`，顶栏应显示 `DEMO 0.2.4`。单实例保护会激活旧窗口；不重启不会替换已加载的渲染代码。
+保存未写入的内容后关闭旧窗口，再运行 `START_DEMO.cmd`，顶栏应显示 `DEMO 0.3.0`。单实例保护会激活旧窗口；不重启不会替换已加载的渲染代码。
 
 ## 编辑方式
 
@@ -170,6 +186,8 @@ npm start
 
 ## 版本备份与恢复
 
+`v0.3.0` 为开发者 Alpha 备份快照，包含可插拔预览、LaTeX 公式/图片及结构标题。它不是安装包或通过完整 GUI 验收的稳定版；`v0.2.1`、`v0.2.4` 历史标签和备份保留。备份不自动保证 GitHub 同步，具体提交、校验值与上传结果以项目旁的 `lazyweb-v0.3.0-backup.txt` 为准。
+
 源码仓库保留 `config/lazyvim` 配置快照和插件锁文件；运行环境仍使用 `vendor/lazyvim/config/nvim`。`vendor`、`node_modules`、缓存和编译产物不纳入 Git。新机器恢复步骤见 [BACKUP_RESTORE.txt](BACKUP_RESTORE.txt)，已有配置不会被恢复脚本覆盖。修改运行配置后，请同步配置快照并执行 `node scripts/restore-lazyvim-config.cjs --check`，再提交备份。
 
 ## 诊断与测试
@@ -199,7 +217,7 @@ npm run test:performance
 
 已安装项目内 LazyVim 时，还可运行 `node scripts/image-protocol-smoke.cjs --lazyvim`：已通过真实 LazyVim/Snacks 禅模式的图片虚拟行和上层弹窗保护测试；这不代替 Electron 画面检查。
 
-`LAZYVIM_COMPATIBILITY.txt` 与现有截图记录的是 0.2.1 的历史验证，不代表 0.2.2 / 0.2.3 / 0.2.4 已重新通过全部 GUI 测试。
+`LAZYVIM_COMPATIBILITY.txt` 与现有截图记录的是 0.2.1 的历史验证，不代表后续版本（含 0.3.0）已重新通过全部 GUI 测试。
 
 若窗口能打开但没有编辑画面，先查看底部状态栏，再在终端运行 `npm run check`。LazyVim 首次启动可能会安装插件，需要等待网络下载完成。
 

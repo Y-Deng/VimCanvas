@@ -6,6 +6,7 @@ import markedKatex from 'marked-katex-extension';
 import mermaid from 'mermaid';
 import { version } from '../package.json';
 import { InlineDocumentCache, BufferSnapshotStore } from './render-cache.cjs';
+import { createPreviewRegistry } from './preview-providers.cjs';
 import {
   effectiveBottomLine,
   modeCategory,
@@ -81,7 +82,8 @@ const state = {
 const mermaidSvgCache = new Map();
 const mermaidPending = new Map();
 const inlineNodes = new Map();
-const documentCache = new InlineDocumentCache(text => marked.lexer(text));
+const previewRegistry = createPreviewRegistry({ marked, katex });
+const documentCache = new InlineDocumentCache(previewRegistry);
 const snapshotStore = new BufferSnapshotStore();
 const highlightStyles = new Map();
 const metrics = { paintFrames: 0, fullPaints: 0, paintedRows: 0, htmlRenders: 0, domCreates: 0, mermaidRenders: 0, paintMs: 0 };
@@ -92,34 +94,46 @@ let mermaidSequence = 0;
 let activeDocument = null;
 let layoutWaitTimer = null;
 let layoutWaitExpired = false;
-let imagePlanKey = '';
-let imagePlanContentKey = '';
-let imageSourceRanges = [];
-let imagePlanHasRanges = false;
-let imageMousePosition = null;
+let previewPlanKey = '';
+let previewPlanContentKey = '';
+let previewSourceRanges = [];
+let previewPlanHasRanges = false;
+let previewMousePosition = null;
 
-function syncImagePlan() {
+function syncPreviewPlan() {
   const buffer = state.buffer;
-  if (!buffer || !window.lazyweb.setImageLayout) return;
-  const markdown = buffer.filetype === 'markdown' || /\.(md|markdown|mdx)$/i.test(buffer.filePath || '');
-  const contentKey = [buffer.bufferId, buffer.changedtick, markdown, state.inlineEnabled].join(':');
-  if (contentKey === imagePlanContentKey && imagePlanKey) return;
-  const ranges = markdown && state.inlineEnabled ? documentCache.get(buffer)
-    .filter(block => block.kind === 'image').slice(0, 256)
-    .map(block => ({ start: block.start, end: block.end })) : [];
+  const setLayout = window.lazyweb.setPreviewLayout || window.lazyweb.setImageLayout;
+  if (!buffer || !setLayout) return;
+  const provider = previewRegistry.resolve(buffer);
+  const contentKey = JSON.stringify([buffer.bufferId, buffer.changedtick, buffer.filePath, buffer.filetype,
+    previewRegistry.revision, provider?.id, state.inlineEnabled]);
+  if (contentKey === previewPlanContentKey && previewPlanKey) return;
+  let ranges = [];
+  try {
+    ranges = provider && state.inlineEnabled ? documentCache.get(buffer)
+      .filter(block => block.extraRows > 0).slice(0, 256)
+      .map(block => ({ start: block.start, end: block.end, extraRows: block.extraRows })) : [];
+    const diagnostic = documentCache.diagnostics[0];
+    const previewStatus = document.querySelector('#preview-status');
+    previewStatus.textContent = diagnostic && provider && state.inlineEnabled
+      ? `${provider.id} · ${documentCache.diagnostics.length} 处保留源码` : provider?.id || '纯源码';
+    previewStatus.title = diagnostic ? `L${diagnostic.line + 1}: ${diagnostic.message}` : '';
+  } catch (error) {
+    statusElement.textContent = `预览解析失败，已保留源码：${error.message}`;
+  }
   const plan = { bufferId: buffer.bufferId, changedtick: buffer.changedtick, enabled: state.inlineEnabled, ranges };
   const key = JSON.stringify(plan);
-  imagePlanContentKey = contentKey;
-  imageSourceRanges = ranges;
-  if (key === imagePlanKey) return;
-  imagePlanKey = key;
-  if (ranges.length || imagePlanHasRanges) suspendInlineLayout();
-  imagePlanHasRanges = ranges.length > 0;
-  window.lazyweb.setImageLayout(plan).then(accepted => {
-    if (!accepted && imagePlanKey === key) imagePlanKey = '';
+  previewPlanContentKey = contentKey;
+  previewSourceRanges = ranges;
+  if (key === previewPlanKey) return;
+  previewPlanKey = key;
+  if (ranges.length || previewPlanHasRanges) suspendInlineLayout();
+  previewPlanHasRanges = ranges.length > 0;
+  setLayout(plan).then(accepted => {
+    if (!accepted && previewPlanKey === key) previewPlanKey = '';
   }).catch(error => {
-    if (imagePlanKey === key) imagePlanKey = '';
-    statusElement.textContent = `图片布局暂不可用：${error.message}`;
+    if (previewPlanKey === key) previewPlanKey = '';
+    statusElement.textContent = `预览布局暂不可用：${error.message}`;
   });
 }
 
@@ -472,7 +486,7 @@ function processRedraw(batch) {
               // Image entry/exit changes physical screen rows even in short
               // files whose topline/botline remain identical. Wait for the
               // matching snapshot before moving surrounding rich blocks.
-              if (imageSourceRanges.some(block =>
+              if (previewSourceRanges.some(block =>
                 shouldRenderInlineBlock(block, cursorLine) !== shouldRenderInlineBlock(block, state.sourceCursorLine))) {
                 suspendInlineLayout();
               }
@@ -588,10 +602,10 @@ canvasShell.addEventListener('mousedown', (event) => {
   const bounds = canvas.getBoundingClientRect();
   // Virtual rows have no buffer position: clicks on the picture target its
   // Markdown source, and the matching release keeps the same coordinates.
-  const picture = event.target.closest?.('.inline-image');
-  imageMousePosition = picture ? { row: Number(picture.dataset.screenRow), column: Number(picture.dataset.screenColumn) } : null;
-  const row = imageMousePosition?.row ?? Math.floor((event.clientY - bounds.top) / state.cellHeight);
-  const column = imageMousePosition?.column ?? Math.floor((event.clientX - bounds.left) / state.cellWidth);
+  const picture = event.target.closest?.('[data-source-anchor]');
+  previewMousePosition = picture ? { row: Number(picture.dataset.screenRow), column: Number(picture.dataset.screenColumn) } : null;
+  const row = previewMousePosition?.row ?? Math.floor((event.clientY - bounds.top) / state.cellHeight);
+  const column = previewMousePosition?.column ?? Math.floor((event.clientX - bounds.left) / state.cellWidth);
   const buttons = ['left', 'middle', 'right'];
   window.lazyweb.mouse({
     grid: 0,
@@ -603,8 +617,8 @@ canvasShell.addEventListener('mousedown', (event) => {
   });
 });
 window.addEventListener('mouseup', (event) => {
-  const position = imageMousePosition;
-  imageMousePosition = null;
+  const position = previewMousePosition;
+  previewMousePosition = null;
   if (!position && !canvasShell.contains(event.target)) return;
   const bounds = canvas.getBoundingClientRect();
   window.lazyweb.mouse({
@@ -649,7 +663,8 @@ function currentInlineSignature(buffer) {
     state.viewport.topLine,
     state.viewport.bottomLine,
     buffer.lineLayout,
-    buffer.imageRows,
+    buffer.previewRows || buffer.imageRows,
+    previewRegistry.revision,
     buffer.inlineAllowed,
     modeCategory(state.mode),
     state.columns,
@@ -680,7 +695,7 @@ function createImageContent(block, entry) {
   // loader may supply a data URL. Keep any surrounding paragraph text.
   const description = document.createElement('div');
   description.className = 'image-description';
-  description.innerHTML = DOMPurify.sanitize(marked.parser([block.token]), {
+  description.innerHTML = DOMPurify.sanitize(previewRegistry.describeImage(block), {
     USE_PROFILES: { html: true }, FORBID_TAGS: ['img', 'picture', 'source', 'svg'],
   });
   entry.element.append(description);
@@ -699,7 +714,7 @@ function createImageContent(block, entry) {
     message.textContent = '正在加载图片…';
     const caption = document.createElement('figcaption');
     caption.textContent = image.title || image.alt || image.href;
-    figure.title = `${image.href}\n点击图片可编辑 Markdown 源码`;
+    figure.title = `${image.href}\n点击图片可编辑源码`;
     figure.append(img); figure.append(message); figure.append(caption);
     gallery.append(figure);
     const picture = { ...image, img, message, state: 'idle', tick: null };
@@ -741,6 +756,7 @@ function loadImageContent(block, entry, buffer) {
 function createInlineNode(block) {
   const element = document.createElement('div');
   element.className = `inline-block inline-${block.kind}`;
+  if (block.extraRows > 0) element.dataset.sourceAnchor = 'true';
   const entry = { element, source: block.source };
   metrics.domCreates++;
   if (block.kind === 'image') {
@@ -769,7 +785,7 @@ function createInlineNode(block) {
     });
   } else {
     metrics.htmlRenders++;
-    element.innerHTML = DOMPurify.sanitize(marked.parse(block.source), {
+    element.innerHTML = DOMPurify.sanitize(previewRegistry.render(block), {
       USE_PROFILES: { html: true, svg: true, svgFilters: true, mathMl: true },
       FORBID_TAGS: ['img', 'picture', 'source', 'image'],
     });
@@ -786,8 +802,7 @@ function renderInlinePreview() {
     state.inlineSignature = '';
     return;
   }
-  const isMarkdown = buffer.filetype === 'markdown' || /\.(md|markdown|mdx)$/i.test(buffer.filePath || '');
-  if (!isMarkdown) {
+  if (!previewRegistry.resolve(buffer)) {
     inlinePreview.replaceChildren();
     state.inlineSignature = '';
     return;
@@ -796,7 +811,7 @@ function renderInlinePreview() {
   const signature = currentInlineSignature(buffer);
   if (signature === state.inlineSignature) return;
   try {
-    const documentIdentity = `${buffer.bufferId}\0${buffer.filePath}`;
+    const documentIdentity = `${buffer.bufferId}\0${buffer.filePath}\0${previewRegistry.revision}`;
     if (activeDocument !== documentIdentity) {
       inlineNodes.clear();
       inlinePreview.replaceChildren();
@@ -809,7 +824,7 @@ function renderInlinePreview() {
     const desired = [];
     for (const block of documentCache.visible(topLine, bottomLine)) {
       if (!shouldRenderInlineBlock(block, state.sourceCursorLine)) continue;
-      if (block.kind === 'image' && !(buffer.imageRows?.[block.end] > 0)) continue;
+      if (block.extraRows > 0 && !((buffer.previewRows || buffer.imageRows)?.[block.end] > 0)) continue;
 
       const first = layout.get(block.start);
       const last = layout.get(block.end);
@@ -861,6 +876,7 @@ function renderInlinePreview() {
     state.inlineSignature = signature;
     revealCursorSource();
   } catch (error) {
+    inlinePreview.replaceChildren();
     state.inlineSignature = '';
     statusElement.dataset.level = 'warning';
     statusElement.textContent = `行内渲染错误：${error.message}`;
@@ -881,7 +897,7 @@ window.lazyweb.onBuffer((snapshot) => {
   state.buffer = buffer;
   acceptInlineLayout();
   state.sourceCursorLine = buffer.cursorLine;
-  syncImagePlan();
+  syncPreviewPlan();
   if (buffer.viewport) state.viewport = { ...state.viewport, ...buffer.viewport };
   // Source reveal, edited-block replacement and buffer switches commit in the
   // same animation frame as Canvas. Unchanged blocks stay continuously attached.
@@ -920,8 +936,20 @@ previewToggle.addEventListener('click', () => {
   inlinePreview.classList.toggle('is-disabled', !state.inlineEnabled);
   previewToggle.textContent = `行内渲染：${state.inlineEnabled ? '开' : '关'}`;
   previewToggle.setAttribute('aria-pressed', String(state.inlineEnabled));
-  syncImagePlan();
+  syncPreviewPlan();
   queueInlineRender();
+});
+
+// A narrow runtime switch for bundled providers; no arbitrary script loading.
+// Disabling a provider also clears its virtual rows on the Neovim side.
+window.lazywebPreview = Object.freeze({
+  list: () => previewRegistry.list(),
+  setEnabled(id, enabled) {
+    previewRegistry.setEnabled(id, enabled);
+    state.inlineSignature = '';
+    syncPreviewPlan();
+    queueInlineRender();
+  },
 });
 
 state.grid = makeGrid();

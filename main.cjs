@@ -209,13 +209,15 @@ async function startNeovim() {
 function registerIpc() {
   const trusted = event => windowRef && event.sender === windowRef.webContents
     && event.senderFrame === windowRef.webContents.mainFrame;
-  ipcMain.handle('nvim:image-layout', async (event, payload) => {
+  const setPreviewLayout = async (event, payload) => {
     if (!trusted(event) || !nvim) return false;
     const accepted = await nvim.request('nvim_exec_lua', [
-      'return _G.lazyweb_images and _G.lazyweb_images.set_plan(...) or false', [payload]]);
+      'return _G.lazyweb_preview and _G.lazyweb_preview.set_plan(...) or false', [payload]]);
     scheduleBufferPublish();
     return accepted;
-  });
+  };
+  ipcMain.handle('nvim:image-layout', setPreviewLayout);
+  ipcMain.handle('nvim:preview-layout', setPreviewLayout);
   ipcMain.handle('nvim:load-image', async (event, payload) => {
     if (!trusted(event) || !nvim) return { ok: false, message: '编辑器尚未连接' };
     try {

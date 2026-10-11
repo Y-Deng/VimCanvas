@@ -1,0 +1,114 @@
+LazyWeb 0.3.0 — 原位预览插件接口（2026-10-11）
+
+1. 数据流与责任边界
+
+Neovim buffer / changedtick / 当前窗口布局
+  -> runtime/snapshot.lua -> Electron IPC -> renderer.js
+  -> PreviewRegistry 选择格式 -> provider.parse(document)
+  -> InlineDocumentCache 匹配稳定块 ID
+  -> 共用 DOM/图片/Mermaid 渲染 + Neovim 虚拟行预留高度
+
+解析发生在 Electron renderer 的 JavaScript 层。
+Markdown 提供器调用 Marked，LaTeX 提供器使用有界子集扫描器 + KaTeX。
+Neovim 和 LazyVim 不被替换；仍负责键盘、模式、撤销、保存与源码光标。
+不是在 Neovim 内执行 Markdown 或 TeX，也没有把 .tex 文件交给 Marked。
+
+2. 新增格式
+
+在 src/preview-providers.cjs 中注册可信、随应用构建的模块：
+
+registry.register({
+  apiVersion: 1,
+  id: 'my-format',
+  supports: document => document.filetype === 'mytype',
+  parse: document => ({ blocks: [...], diagnostics: [] }),
+  render: block => '<p>escaped/safe generated content</p>',
+  describeImage: block => ''
+}, { enabled: true });
+
+必须提供 apiVersion/id/supports/parse；render/describeImage 可选。
+parse 是同步纯解析接口，不能操作 Neovim 光标或修改 buffer。
+blocks 也可直接作为数组返回；范围必须升序、不重叠且在文档内。
+document 含 text、bufferId、changedtick、filePath、filetype 等字段。
+匹配采用注册顺序；只选择第一个启用且 supports 为真的提供器。
+
+块结构：
+  { kind, start, end, source, extraRows?, html?, renderKey?, images? }
+
+start/end：从 0 开始、包含末行的源码行号，不能使用屏幕行号。
+source：该块原始内容，是缓存标识的一部分，不可使用变动的屏幕坐标。
+extraRows：额外虚拟行数，0..11；宿主还会按窗口高度限制。
+html：可选预先生成的 HTML；否则首次创建节点时调用 render(block)。
+renderKey：可选外部依赖指纹（如宏定义），变化时重新生成块节点。
+kind=image：images 为 [{href,alt,title}]，走受限本地加载器。
+kind=mermaid：source 为 Mermaid 图定义，走异步 SVG 缓存。
+其他 kind：走 DOMPurify 净化的通用 HTML 路径，CSS 类 inline-<kind>。
+任意 extraRows>0 的块点击都定位源码锚点，避免点击虚拟空白定位错误。
+异步图片响应只能更新原节点，不能覆盖进入编辑的源码。
+
+diagnostics 为 [{line: 0-based, message: '...'}]；失败内容不返回预览块，
+保持原生源码即可。不要为失败公式返回空白 HTML 覆盖层。
+所有图片都必须走图片类型；通用 HTML 中的 img/picture/source/image 被禁用。
+
+注册校验不是不可信插件的安全沙箱；仅加载项目中经过审查的模块。
+没有远程下载/执行代码、动态 import 用户 URL 或第三方插件安装器。
+
+3. 启停与缓存
+
+持久配置：修改注册处 { enabled: false }，再重新构建/启动。
+运行时（开发者调试接口，仅当前窗口生效）：
+  window.lazywebPreview.list()
+  window.lazywebPreview.setEnabled('latex', false)
+  window.lazywebPreview.setEnabled('latex', true)
+顶栏“行内渲染”开关仍控制所有格式。
+启停会撤掉相应覆盖层和虚拟行，不更改文件内容。
+
+同一 buffer/text/type/path/provider revision 不重复解析；仅光标移动不解析。
+修改其他段落时，未变块保持 ID 与 DOM。宏指纹参与 LaTeX 块缓存标识。
+KaTeX HTML 缓存最多 256 项/约 4 MiB（按字符串估算），不跨块共享可变宏对象。
+布局仍采用一个活动窗口；普通分屏、Visual/Select、高层弹窗保守回退源码。
+Snacks Zen 允许预览；Noice 等高层通知存在时暂时让出显示，通知关闭后恢复。
+每文档最多对前 256 个需要额外高度的块预留行数，其余保持源码。
+
+4. LaTeX 范围和安全限制
+
+支持 .tex/.ltx/.latex 或 tex/plaintex/latex filetype。
+LaTeX 扫描提取结构标题、数学片段和独立的 includegraphics 行，不是完整 TeX 解释器。
+支持 part/chapter/section/subsection/subsubsection/paragraph/subparagraph 标题，
+含星号、可选短标题、最多 65 行的多行参数及尾随 label；标题加粗、按层级改变字号。
+显示完整标题，不生成章节编号或解释目录；进入整个标题块会显示可编辑源码。
+标题内支持简单行内数学；其他正文控制命令保守回退源码，不隐藏未识别的内容。
+完整文档按独占一行的 begin/end{document} 确定正文；无 begin 时作为片段。
+支持单行 $...$/\(...\)，独立 $$...$$/\[...\]，equation/align/gather 及星号环境。
+align/gather 转为 aligned/gathered 片段；不生成全文编号或交叉引用。
+前后混有未支持的正文控制命令时，整行保留源码，避免产生错误排版。
+导言区中简单、无条件、花括号命令名的 newcommand/renewcommand/providecommand
+可提取为 KaTeX 宏；默认参数、条件定义、包语义、跨文件和正文内定义不解释。
+仅支持声明时已经明确写出的简单宏展开，不保证一般 TeX 宏语义。
+不执行 input/include、BibTeX、TikZ、shell escape 或全文 TeX 编译。
+
+KaTeX trust=false、strict=error、maxExpand=1000、maxSize=20；解析失败保留源码。
+文档上限 2 MiB，公式扫描上限 16 KiB，超限内容不预览。
+不扩展 Electron Node 权限，不放开 CSP 网络连接。HTML 文本必须转义。
+includegraphics 的尺寸选项暂不解释；需要显式 PNG/JPEG/GIF/WebP/SVG 扩展名。
+PDF/EPS 图、省略扩展名、graphicspath、图片宏路径和 WSL 文件桥接暂不支持。
+当前文件同目录/子目录、容量上限与链接拒绝策略继承 IMAGE_SUPPORT.txt。
+图像加载失败有可见占位提示；公式失败直接保留源码并显示底栏诊断。
+样例的 SVG 是浏览器预览示例；编译论文仍应按实际 TeX 引擎的格式要求处理。
+
+5. 本轮验证
+
+已验证：LaTeX 子集解析、真实 KaTeX HTML、注释/代码排除、不完整公式回退、
+宏依赖失效、HTML 转义、宏展开上限、提供器启停/扩展/格式切换。
+生产 renderer 状态机测试覆盖公式/图片原位高度、光标与模式、节点复用、
+编辑失败回退、鼠标定位及过期数据。该测试使用 DOM/Canvas 替身，不代表像素验收。
+真实 Neovim 与 LazyVim 测试覆盖 .tex 编辑/撤销/模式/光标/虚拟行/禅模式/弹窗。
+Markdown 的解析、缓存、协议和本地图片安全回归一并保留。
+
+Electron GUI 启动本轮在应用载入前退出（Windows 进程返回 -2147483645），
+没有产生本轮 GUI 成功报告或截图；不能把协议测试当成可视渲染验收。
+可在正常桌面执行 npm run test:latex-gui；脚本独立建立临时文档和配置，
+检查实际 DOM、公式裁切、图片解码、鼠标点击、编辑撤销、提供器启停并截图。
+输出位置：项目外的 work/lazyweb-latex-gui/report.txt、preview.png 或 failure.png。
+
+本轮未新增 npm 依赖、未改动用户全局配置、未编译整篇 PDF。

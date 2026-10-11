@@ -70,6 +70,7 @@ return {
   inlineAllowed = inlineAllowed,
   lineLayout = layout,
   imageRows = imageRows,
+  previewRows = imageRows,
   windowId = window,
   mode = vim.api.nvim_get_mode().mode,
   cursorLine = cursor[1] - 1,

@@ -1,11 +1,15 @@
 'use strict';
 
 const { collectInlineBlocks } = require('./inline-blocks.cjs');
-const blockKey = block => block.kind + '\0' + block.source + (block.kind === 'image' ? '\0' + JSON.stringify(block.images) : '');
+const blockKey = block => [block.providerId || '', block.kind, block.source, block.renderKey || block.html || '',
+  block.kind === 'image' ? JSON.stringify(block.images) : ''].join('\0');
 
 class InlineDocumentCache {
   constructor(lexer) {
-    this.lexer = lexer;
+    this.registry = typeof lexer === 'function' ? null : lexer;
+    this.lexer = typeof lexer === 'function' ? lexer : null;
+    this.contextKey = null;
+    this.diagnostics = [];
     this.bufferId = null;
     this.changedtick = null;
     this.text = null;
@@ -15,9 +19,10 @@ class InlineDocumentCache {
   }
 
   get(buffer) {
-    if (buffer.bufferId === this.bufferId && buffer.changedtick === this.changedtick
+    const contextKey = JSON.stringify([buffer.filePath, buffer.filetype, this.registry?.revision]);
+    if (contextKey === this.contextKey && buffer.bufferId === this.bufferId && buffer.changedtick === this.changedtick
         && buffer.text === this.text) return this.blocks;
-    const sameDocument = buffer.bufferId === this.bufferId;
+    const sameDocument = buffer.bufferId === this.bufferId && contextKey === this.contextKey;
     if (sameDocument && buffer.text === this.text) {
       this.changedtick = buffer.changedtick;
       return this.blocks;
@@ -31,7 +36,9 @@ class InlineDocumentCache {
       previous.get(key).ids.push(block.id);
     }
     const text = buffer.text || '';
-    const blocks = collectInlineBlocks(text, this.lexer(text)).map(block => {
+    const parsed = this.registry ? this.registry.parse(buffer)
+      : { blocks: collectInlineBlocks(text, this.lexer(text)), diagnostics: [] };
+    const blocks = parsed.blocks.map(block => {
       const matches = previous.get(blockKey(block));
       const id = matches && matches.index < matches.ids.length
         ? matches.ids[matches.index++] : ++this.nextId;
@@ -39,6 +46,8 @@ class InlineDocumentCache {
     });
     // Publish the new cache key only after a successful parse.
     this.bufferId = buffer.bufferId;
+    this.contextKey = contextKey;
+    this.diagnostics = parsed.diagnostics;
     this.changedtick = buffer.changedtick;
     this.text = text;
     this.blocks = blocks;

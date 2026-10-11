@@ -9,6 +9,7 @@ const vm = require('node:vm');
 const { performance } = require('node:perf_hooks');
 const { InlineDocumentCache, BufferSnapshotStore } = require('../src/render-cache.cjs');
 const inline = require('../src/inline-blocks.cjs');
+const { createPreviewRegistry } = require('../src/preview-providers.cjs');
 
 async function run() {
   const { marked } = await import('marked');
@@ -54,7 +55,7 @@ async function run() {
   const windowEvents={}, mouseEvents=[];
   const window={devicePixelRatio:1,addEventListener(name,fn){windowEvents[name]=fn;},lazyweb:{testMode:true,resize(){},input(){},mouse(event){mouseEvents.push(event);},
     refreshBuffer(){refreshes++;},onBuffer(fn){callbacks.buffer=fn;},onRedraw(fn){callbacks.redraw=fn;},onStatus(){}}};
-  const sandbox={document,window,performance,marked,markedKatex,katex:{},version:'test',
+  const sandbox={document,window,performance,marked,markedKatex,katex:require('katex'),createPreviewRegistry,version:'test',
     DOMPurify:{sanitize:x=>x},mermaid:{initialize(){},render(){return new Promise(resolve=>diagramJobs.push(resolve));}},
     InlineDocumentCache,BufferSnapshotStore,...inline,
     setTimeout(fn){const id=++timerId;timers.set(id,fn);return id;},clearTimeout(id){timers.delete(id);},
@@ -231,6 +232,61 @@ async function run() {
   imageJobs.shift().resolve({ok:true,dataUrl:'data:image/png;base64,late'});await tick();
   assert(!overlay.children.some(e=>e.className==='inline-block inline-image'));
   console.log('PASS image virtual height, async source reveal, decoded-node reuse, path rebasing, error placeholder, toggle and stale buffer disposal');
+  const latexBuffer={...snapshot,bufferId:5,filePath:'C:/notes/test.tex',filetype:'tex',changedtick:1,cursorLine:0,
+    text:'% Heading\n\nEnergy $E=mc^2$\n\n\\[\\frac{a}{b}\\]\n\nEnd',
+    previewRows:{'2':2,'4':5},
+    lineLayout:[{line:0,row:0,endRow:1},{line:1,row:1,endRow:2},{line:2,row:2,endRow:5},
+      {line:3,row:5,endRow:6},{line:4,row:6,endRow:12},{line:5,row:12,endRow:13},{line:6,row:13,endRow:14}]};
+  callbacks.buffer(latexBuffer);await tick();callbacks.buffer({...latexBuffer,text:undefined});await tick();
+  const latexInline=overlay.children.find(e=>e.className==='inline-block inline-latex-inline');
+  const latexDisplay=overlay.children.find(e=>e.className==='inline-block inline-latex-math');
+  assert(latexInline&&latexDisplay);assert.match(latexInline.innerHTML,/katex/);
+  assert.equal(latexDisplay.style.height,'114px');
+  assert.deepEqual(Array.from(plans.at(-1).ranges,r=>r.extraRows),[2,5]);
+  hook.resetMetrics();const planCount=plans.length;
+  for(let col=0;col<10;col++){callbacks.buffer({...latexBuffer,text:undefined,cursorColumn:col});await tick();}
+  assert.equal(hook.metrics().parses,0);assert.equal(hook.metrics().domCreates,0);assert.equal(plans.length,planCount);
+  callbacks.buffer({...latexBuffer,text:undefined,cursorLine:2,mode:'i',previewRows:{'4':5}});await tick();
+  assert(!latexInline.isConnected && latexDisplay.isConnected);
+  assert.equal(document.querySelector('#mode-status').textContent,'INSERT');
+  callbacks.buffer({...latexBuffer,text:undefined,mode:'n'});await tick();assert(latexInline.isConnected);
+  shell.listeners.mousedown({preventDefault(){},target:{closest:()=>latexDisplay},clientX:450,clientY:200,button:0});
+  windowEvents.mouseup({target:{},clientX:450,clientY:200,button:0});
+  assert(mouseEvents.slice(-2).every(e=>e.row===6 && e.column===0),'formula virtual area click maps back to source');
+  callbacks.buffer({...latexBuffer,changedtick:2,text:latexBuffer.text.replace('\\frac{a}{b}','\\unknown{x}')});await tick();
+  callbacks.buffer({...latexBuffer,changedtick:2,text:undefined,previewRows:{'2':2}});await tick();
+  assert(latexInline.isConnected,'unchanged formula DOM survives editing another block');
+  assert(!latexDisplay.isConnected,'invalid formula reveals source rather than hiding it');
+  assert.match(document.querySelector('#preview-status').textContent,/1 处保留源码/);
+  window.lazywebPreview.setEnabled('latex',false);await tick();
+  callbacks.buffer({...latexBuffer,changedtick:2,text:undefined,previewRows:{}});await tick();
+  assert.equal(overlay.children.length,0);assert.equal(plans.at(-1).ranges.length,0);
+  assert(window.lazywebPreview.list().some(p=>p.id==='markdown'&&p.enabled));
+  window.lazywebPreview.setEnabled('latex',true);await tick();
+  callbacks.buffer({...latexBuffer,changedtick:2,text:undefined,previewRows:{'2':2}});await tick();
+  assert.equal(overlay.children.length,1);
+  console.log('PASS LaTeX real KaTeX HTML, generic layout, mouse source anchor, Insert/Escape, invalid-edit fallback, stable DOM/cache and provider disable/re-enable');
+  const headingBuffer={...snapshot,bufferId:6,filetype:'tex',filePath:'C:/notes/heading.tex',changedtick:1,cursorLine:0,
+    text:'% Title test\n\\section{一级标题}\n\n\\subsection*{二级标题}\nEnd',previewRows:{'1':1,'3':1},
+    lineLayout:[{line:0,row:0,endRow:1},{line:1,row:1,endRow:3},{line:2,row:3,endRow:4},
+      {line:3,row:4,endRow:6},{line:4,row:6,endRow:7}]};
+  callbacks.buffer(headingBuffer);await tick();callbacks.buffer({...headingBuffer,text:undefined});await tick();
+  const title=overlay.children.find(e=>e.innerHTML==='<h2>一级标题</h2>');
+  const subtitle=overlay.children.find(e=>e.innerHTML==='<h3>二级标题</h3>');
+  assert(title&&subtitle);assert.equal(title.style.height,'38px');assert.equal(title.dataset.sourceAnchor,'true');
+  hook.resetMetrics();callbacks.buffer({...headingBuffer,text:undefined,cursorColumn:1});await tick();
+  assert.equal(hook.metrics().parses,0);assert(title.isConnected&&subtitle.isConnected);
+  shell.listeners.mousedown({preventDefault(){},target:{closest:()=>title},clientX:200,clientY:50,button:0});
+  windowEvents.mouseup({target:{},clientX:200,clientY:50,button:0});
+  assert(mouseEvents.slice(-2).every(e=>e.row===1 && e.column===0));
+  callbacks.buffer({...headingBuffer,text:undefined,cursorLine:1,previewRows:{'3':1}});await tick();
+  assert(!title.isConnected&&subtitle.isConnected,'only entered heading reveals source');
+  callbacks.buffer({...headingBuffer,text:undefined});await tick();assert(title.isConnected);
+  callbacks.buffer({...headingBuffer,changedtick:2,text:headingBuffer.text.replace('一级标题','已编辑标题')});await tick();
+  callbacks.buffer({...headingBuffer,changedtick:2,text:undefined});await tick();
+  assert(!title.isConnected&&subtitle.isConnected);
+  assert(overlay.children.some(e=>e.innerHTML==='<h2>已编辑标题</h2>'));
+  console.log('PASS heading DOM levels, virtual height, cursor source reveal/restore, click mapping and incremental edits');
   console.log('NOTE test doubles validate commands/state only; real-browser pixel equality remains a separate GUI test.');
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});
