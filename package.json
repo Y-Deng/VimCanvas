@@ -1,6 +1,6 @@
 {
   "name": "lazyvim-web-gui-demo",
-  "version": "0.2.1",
+  "version": "0.2.4",
   "private": true,
   "description": "A real Neovim/LazyVim backend with a web-rendered Electron GUI and rich Markdown preview.",
   "main": "main.cjs",
@@ -15,6 +15,11 @@
     "test:protocol": "node scripts/protocol-smoke.cjs",
     "test:preview": "node scripts/preview-smoke.cjs",
     "test:inline": "node scripts/inline-smoke.cjs",
+    "test:cache": "node scripts/render-cache-smoke.cjs",
+    "test:renderer-state": "node scripts/renderer-state-smoke.cjs",
+    "test:images": "node scripts/image-smoke.cjs && node scripts/image-protocol-smoke.cjs",
+    "test:images-gui": "npm run build:renderer && node scripts/run-electron.cjs scripts/image-gui-smoke.cjs",
+    "test:performance": "npm run build:renderer && node scripts/run-electron.cjs scripts/performance-gui.cjs",
     "test:gui": "npm run build:renderer && node scripts/run-electron.cjs scripts/gui-smoke.cjs",
     "test:lazyvim": "npm run build:renderer && node scripts/run-electron.cjs scripts/lazyvim-gui-smoke.cjs",
     "lazyvim": "node scripts/lazyvim-cli.cjs"

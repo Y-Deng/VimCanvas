@@ -1,0 +1,124 @@
+LazyWeb 0.2.3 cursor flicker fix — 2026-10-11
+===========================================
+
+Root cause confirmed with real Neovim protocol traffic:
+  Same stationary viewport: win_viewport top=0, botline=25;
+  Lua snapshot: topLine=0, bottomLine=24.
+The old renderer compared these different bounds after every snapshot and
+incorrectly cleared all rich-content DOM on cursor movement. It restored that
+DOM only after another snapshot, exposing native source for intermediate frames.
+
+Fix:
+- Track raw UI viewport bounds separately from snapshot layout coordinates.
+- Never synchronously clear preview DOM from a redraw or buffer callback.
+- Keep the last complete Canvas/cursor/DOM frame when scroll layout is pending;
+  commit the current snapshot in the same animation frame as grid rendering.
+- If a snapshot is unavailable for 80 ms, present the native grid so blocking
+  prompts remain usable. Further redraws do not extend this deadline.
+- Source reveal remains limited to the block containing the cursor.
+
+Validation:
+- Added a regression which FAILED on 0.2.2 before the fix (preview detached on
+  the first viewport notification) and PASSES after the fix.
+- Passed stationary movement with different protocol/snapshot bottom bounds,
+  atomic scrolling, stale-snapshot rejection, delayed-snapshot fallback, edit
+  continuity, cache, CJK drawing-command order, and real Neovim protocol checks.
+- Build and syntax checks pass. Electron GUI launch still fails in the current
+  execution environment before new test results appear. The GUI test now samples
+  every animation frame and observes DOM removals; it must still run on a normal
+  desktop. No current-version visual success is claimed.
+- Local version is 0.2.3. Save changes and fully close the old app before
+  START_DEMO.cmd; verify DEMO 0.2.3 in the header. Not pushed to GitHub this turn.
+
+Historical 0.2.2 rendering optimization — 2026-10-11
+================================================
+
+Scope
+-----
+Real Neovim/LazyVim backend and Electron/Canvas/DOM architecture unchanged.
+This is a local working-tree update based on Git tag v0.2.1. This report
+does not claim that v0.2.2 has been committed, tagged, or pushed to GitHub.
+No example document, user buffer, installed plugin or global config edited.
+
+Implemented
+-----------
+1. Snapshot content keyed by numeric bufferId + changedtick. Navigation sends
+   metadata without full buffer text. Edits, buffer changes and forced refresh
+   still send full text. Acknowledgments advance only after revision acceptance.
+2. Cache parsed block ranges by content version; binary-search visible ranges.
+   Stable IDs preserve unchanged blocks after line insertions, including duplicates.
+3. Reuse unchanged block DOM. Retain up to 256 block entries, prioritizing visible
+   nodes. Source reveal, disabled previews and plugin-popup fallback detach nodes.
+4. Cache Mermaid SVG (32 entries), deduplicate pending renders and complete each
+   diagram independently. Detached/stale completions cannot re-cover source text.
+5. Paint only dirty Canvas rows; skip empty/space glyph calls; cache style/font
+   resolution. Full repaint remains for resize, theme and highlight invalidation.
+6. Flush-gated requestAnimationFrame scheduling. Buffer snapshot throttle 25->16ms;
+   removed the separate 35ms inline-render timer. No guaranteed latency/FPS claim.
+
+Measured microbenchmark (Node v24.19.0, one warm run)
+--------------------------------------------------
+Command: npm run test:cache
+Fixture: welcome.md repeated 200 times, 10,201 lines.
+6 warm-ups, 40 measurements; unchanged document and a 41-line visible range.
+
+Path                                     median       P95
+Old whole-document lex + block scan       18.170 ms     24.717 ms
+New cache hit + visible-range lookup       0.0009 ms     0.0028 ms
+
+This isolates only parse/range lookup. Tiny cache-hit timings are subject to
+timer noise. It excludes IPC, Neovim layout, DOM layout, browser rasterization,
+editing, startup and cold Mermaid rendering. It is NOT a whole-app speedup,
+input-latency measurement or FPS result. No runtime dependency was upgraded.
+
+Completed validation
+--------------------
+- npm run check: 7/7 environment checks; Neovim 0.12.6; LazyVim 16.0.1 and all
+  32 locked plugins present. This is installation verification, not GUI testing.
+- npm run test:protocol: real Neovim UI attach, Insert/Escape, mouse coordinates,
+  unconcealed CJK source, serializable redraws; unchanged snapshots omit text;
+  edits, explicit refresh and mismatched buffer identity return current full text.
+- npm run test:inline / test:preview: source ranges, source reveal, modes,
+  viewport handling, Markdown, KaTeX, Mermaid fence and tables.
+- npm run test:cache: unchanged text, duplicate IDs, insertions, range search,
+  buffer switches, metadata-only snapshots, empty text, retry after parser error.
+- npm run test:renderer-state: production renderer executed in a deterministic
+  DOM/Canvas test double. One dirty line paints one row; horizontal cursor motion
+  paints zero rows; vertical motion paints old/new rows; partial vs full drawing
+  commands match. Also covers CJK background-before-glyph ordering, scroll,
+  highlight invalidation, stable node identity, edits, late Mermaid completion,
+  popup fallback, synthetic centered geometry and stale buffer rejection.
+  These are command/state tests, NOT real-pixel or actual Zen-plugin verification.
+- Renderer build and JavaScript syntax checks pass.
+
+Not verified in this run
+------------------------
+Electron exited before loading the app under the tool execution environment
+(exit 2147483651). A loopback browser fallback was also unreachable. The user
+confirmed START_DEMO.cmd opens normally on their desktop. No sandbox/security
+protection was disabled. No successful current-version GUI screenshot, actual
+pixel equality, OS IME, full LazyVim/Zen UI regression or end-to-end FPS is claimed.
+
+Run these in a normal desktop PowerShell from the project directory:
+  npm run test:gui
+  npm run test:lazyvim
+  npm run test:performance
+
+test:gui includes a real Canvas pixel-by-pixel partial/full repaint comparison.
+test:performance uses a disposable 10k-line copy and checks zero full-text
+payloads, document parses, block creations and Mermaid renders after warm-up
+during 30 cursor moves. Reports/screenshots go under workspace work/ by default.
+Existing 0.2.1 compatibility reports/screenshots remain historical evidence only.
+
+Remaining limits
+----------------
+Each actual edit still copies and parses the whole buffer. Large-document typing
+needs incremental text/AST work. No WebGL/WebGPU migration, variable-height text
+layout, full multi-window web compositing or startup bundle splitting is included.
+Linux/WSL2 and all plugin combinations remain outside this round's validation.
+
+Use
+---
+Save unsaved edits, close the old window, then run START_DEMO.cmd. Confirm the
+top badge reads DEMO 0.2.2. Single-instance protection otherwise focuses the old
+process and leaves its previously loaded renderer in use.

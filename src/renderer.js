@@ -5,8 +5,8 @@ import { marked } from 'marked';
 import markedKatex from 'marked-katex-extension';
 import mermaid from 'mermaid';
 import { version } from '../package.json';
+import { InlineDocumentCache, BufferSnapshotStore } from './render-cache.cjs';
 import {
-  collectInlineBlocks,
   effectiveBottomLine,
   modeCategory,
   shouldRenderInlineBlock,
@@ -59,6 +59,7 @@ const state = {
   special: 0xf5e0dc,
   cursor: { grid: 1, row: 0, column: 0 },
   viewport: { grid: 1, windowId: null, topLine: 0, bottomLine: null },
+  uiViewports: new Map(),
   sourceCursorLine: 0,
   uiRevision: 0,
   buffer: null,
@@ -70,11 +71,105 @@ const state = {
   fontSize: 14,
   dpr: window.devicePixelRatio || 1,
   composing: false,
-  previewRevision: 0,
   inlineSignature: '',
+  fullPaint: true,
+  dirtyRows: new Set(),
+  redrawIncomplete: false,
+  layoutPending: false,
 };
 
 const mermaidSvgCache = new Map();
+const mermaidPending = new Map();
+const inlineNodes = new Map();
+const documentCache = new InlineDocumentCache(text => marked.lexer(text));
+const snapshotStore = new BufferSnapshotStore();
+const highlightStyles = new Map();
+const metrics = { paintFrames: 0, fullPaints: 0, paintedRows: 0, htmlRenders: 0, domCreates: 0, mermaidRenders: 0, paintMs: 0 };
+let parseBaseline = 0;
+let frameHandle = null;
+let inlineRequested = false;
+let mermaidSequence = 0;
+let activeDocument = null;
+let layoutWaitTimer = null;
+let layoutWaitExpired = false;
+let imagePlanKey = '';
+let imagePlanContentKey = '';
+let imageSourceRanges = [];
+let imagePlanHasRanges = false;
+let imageMousePosition = null;
+
+function syncImagePlan() {
+  const buffer = state.buffer;
+  if (!buffer || !window.lazyweb.setImageLayout) return;
+  const markdown = buffer.filetype === 'markdown' || /\.(md|markdown|mdx)$/i.test(buffer.filePath || '');
+  const contentKey = [buffer.bufferId, buffer.changedtick, markdown, state.inlineEnabled].join(':');
+  if (contentKey === imagePlanContentKey && imagePlanKey) return;
+  const ranges = markdown && state.inlineEnabled ? documentCache.get(buffer)
+    .filter(block => block.kind === 'image').slice(0, 256)
+    .map(block => ({ start: block.start, end: block.end })) : [];
+  const plan = { bufferId: buffer.bufferId, changedtick: buffer.changedtick, enabled: state.inlineEnabled, ranges };
+  const key = JSON.stringify(plan);
+  imagePlanContentKey = contentKey;
+  imageSourceRanges = ranges;
+  if (key === imagePlanKey) return;
+  imagePlanKey = key;
+  if (ranges.length || imagePlanHasRanges) suspendInlineLayout();
+  imagePlanHasRanges = ranges.length > 0;
+  window.lazyweb.setImageLayout(plan).then(accepted => {
+    if (!accepted && imagePlanKey === key) imagePlanKey = '';
+  }).catch(error => {
+    if (imagePlanKey === key) imagePlanKey = '';
+    statusElement.textContent = `图片布局暂不可用：${error.message}`;
+  });
+}
+
+function queueFrame() {
+  if (frameHandle !== null) return;
+  frameHandle = requestAnimationFrame(() => {
+    frameHandle = null;
+    // A redraw may span multiple RPC notifications. Never paint half a flush.
+    if (state.redrawIncomplete) return;
+    updateModePresentation();
+    // Keep the last complete Canvas + DOM frame while new coordinates arrive.
+    // Do not expose the native source for a frame between scroll and snapshot.
+    if (state.layoutPending && !layoutWaitExpired && state.inlineEnabled
+      && inlinePreview.children.length > 0
+      && !['visual', 'select'].includes(modeCategory(state.mode))) return;
+    drawGrid();
+    if (inlineRequested) {
+      inlineRequested = false;
+      renderInlinePreview();
+    }
+  });
+}
+
+function invalidateGrid() {
+  state.fullPaint = true;
+  highlightStyles.clear();
+}
+
+function suspendInlineLayout() {
+  // Invalidate only the model here, never the visible DOM between frames.
+  // A bounded native-grid fallback keeps blocking prompts usable if no atomic
+  // snapshot arrives. Continued redraws must not restart that deadline.
+  if (!state.layoutPending) {
+    layoutWaitExpired = false;
+    layoutWaitTimer = setTimeout(() => {
+      layoutWaitTimer = null;
+      layoutWaitExpired = true;
+      queueFrame();
+    }, 80);
+  }
+  state.layoutPending = true;
+  state.inlineSignature = '';
+}
+
+function acceptInlineLayout() {
+  clearTimeout(layoutWaitTimer);
+  layoutWaitTimer = null;
+  layoutWaitExpired = false;
+  state.layoutPending = false;
+}
 
 function integerToCss(value, fallback) {
   if (!Number.isInteger(value) || value < 0) return fallback;
@@ -112,7 +207,7 @@ function updateModePresentation() {
     imeInput.value = '';
   }
   if (canvasShell.contains(document.activeElement)) focusInput();
-  positionCursorOverlay();
+  // drawGrid positions the visible cursor together with its corresponding frame.
 }
 
 function positionCursorOverlay(row = state.cursor.row, column = state.cursor.column, columns = 1) {
@@ -163,15 +258,18 @@ function resizeGrid(columns, rows) {
     }
   }
   gridElement.textContent = `${state.columns} × ${state.rows}`;
+  invalidateGrid();
 }
 
 function clearGrid() {
   state.grid = makeGrid();
+  invalidateGrid();
 }
 
 function setGridLine(row, columnStart, cells) {
   ensureGrid();
   if (!state.grid[row]) return;
+  state.dirtyRows.add(row);
   let column = columnStart;
   let currentHighlight = 0;
   for (const cell of cells) {
@@ -187,14 +285,15 @@ function setGridLine(row, columnStart, cells) {
 
 function scrollGrid(top, bottom, left, right, rowDelta, columnDelta) {
   ensureGrid();
-  const snapshot = state.grid.map((row) => row.map((cell) => ({ ...cell })));
+  const snapshot = state.grid.slice(top, bottom).map(row => row.slice(left, right));
   for (let row = top; row < bottom; row += 1) {
+    state.dirtyRows.add(row);
     for (let column = left; column < right; column += 1) {
       const sourceRow = row + rowDelta;
       const sourceColumn = column + columnDelta;
       state.grid[row][column] = sourceRow >= top && sourceRow < bottom
         && sourceColumn >= left && sourceColumn < right
-        ? snapshot[sourceRow][sourceColumn]
+        ? snapshot[sourceRow - top][sourceColumn - left]
         : blankCell();
     }
   }
@@ -215,65 +314,80 @@ function drawGrid() {
   if (canvas.width !== requiredWidth || canvas.height !== requiredHeight) {
     canvas.width = requiredWidth;
     canvas.height = requiredHeight;
+    invalidateGrid();
   }
 
+  const started = window.lazyweb.testMode ? performance.now() : 0;
   context.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
   context.textBaseline = 'top';
-  context.fillStyle = integerToCss(state.background, '#11111b');
-  context.fillRect(0, 0, width, height);
-
-  // Pass 1: paint every cell background first. A CJK glyph occupies two
-  // Neovim cells; painting the continuation cell after its glyph would erase
-  // the right half of the character.
-  for (let row = 0; row < state.rows; row += 1) {
-    for (let column = 0; column < state.columns; column += 1) {
-      const cell = state.grid[row]?.[column] || blankCell();
-      const attributes = state.highlights.get(cell.highlight) || {};
-      const reversed = Boolean(attributes.reverse);
-      const background = integerToCss(
-        reversed ? attributes.foreground : attributes.background,
-        integerToCss(reversed ? state.foreground : state.background, '#11111b'),
-      );
-      const x = column * state.cellWidth;
-      const y = row * state.cellHeight;
-      context.fillStyle = background;
-      context.fillRect(x, y, state.cellWidth + 0.5, state.cellHeight);
-    }
+  const rows = state.fullPaint ? Array.from({ length: state.rows }, (_, i) => i)
+    : [...state.dirtyRows].filter(row => row >= 0 && row < state.rows).sort((a, b) => a - b);
+  if (state.fullPaint) {
+    context.fillStyle = integerToCss(state.background, '#11111b');
+    context.fillRect(0, 0, width, height);
+    metrics.fullPaints++;
   }
-
-  // Keep a subtle but persistent current-row marker underneath the glyphs.
-  const cursorColor = cursorColorForMode();
-  context.save();
-  context.globalAlpha = 0.1;
-  context.fillStyle = cursorColor;
-  context.fillRect(0, state.cursor.row * state.cellHeight, width, state.cellHeight);
-  context.restore();
-
-  // Pass 2: paint glyphs and decorations only after backgrounds are complete.
-  for (let row = 0; row < state.rows; row += 1) {
+  const styleFor = id => {
+    if (!highlightStyles.has(id)) {
+      const attributes = state.highlights.get(id) || {};
+      const reversed = Boolean(attributes.reverse);
+      highlightStyles.set(id, {
+        foreground: integerToCss(reversed ? attributes.background : attributes.foreground,
+          integerToCss(reversed ? state.background : state.foreground, '#cdd6f4')),
+        background: integerToCss(reversed ? attributes.foreground : attributes.background,
+          integerToCss(reversed ? state.foreground : state.background, '#11111b')),
+        special: attributes.special,
+        font: fontFor(attributes),
+        underline: attributes.underline || attributes.undercurl,
+        strikethrough: attributes.strikethrough,
+      });
+    }
+    return highlightStyles.get(id);
+  };
+  for (const row of rows) {
+    const y = row * state.cellHeight;
+    // Clip at row boundaries so partial paints and full paints have identical
+    // pixels even with CJK fallback fonts, accents and italic glyph overhang.
+    context.save();
+    context.beginPath();
+    context.rect(0, y, width, state.cellHeight);
+    context.clip();
+    context.fillStyle = integerToCss(state.background, '#11111b');
+    context.fillRect(0, y, width, state.cellHeight);
+    // Backgrounds must precede ALL glyphs in the row: wide CJK characters span cells.
     for (let column = 0; column < state.columns; column += 1) {
       const cell = state.grid[row]?.[column] || blankCell();
-      const attributes = state.highlights.get(cell.highlight) || {};
-      const reversed = Boolean(attributes.reverse);
-      const foreground = integerToCss(
-        reversed ? attributes.background : attributes.foreground,
-        integerToCss(reversed ? state.background : state.foreground, '#cdd6f4'),
-      );
+      context.fillStyle = styleFor(cell.highlight).background;
+      context.fillRect(column * state.cellWidth, y, state.cellWidth + 0.5, state.cellHeight);
+    }
+    if (row === state.cursor.row) {
+      context.globalAlpha = 0.1;
+      context.fillStyle = cursorColorForMode();
+      context.fillRect(0, y, width, state.cellHeight);
+      context.globalAlpha = 1;
+    }
+    for (let column = 0; column < state.columns; column += 1) {
+      const cell = state.grid[row]?.[column] || blankCell();
+      const style = styleFor(cell.highlight);
       const x = column * state.cellWidth;
-      const y = row * state.cellHeight;
-      if (cell.text) {
-        context.font = fontFor(attributes);
-        context.fillStyle = foreground;
+      if (cell.text && cell.text !== ' ') {
+        context.font = style.font;
+        context.fillStyle = style.foreground;
         context.fillText(cell.text, x, y + 1);
       }
-      if (attributes.underline || attributes.undercurl || attributes.strikethrough) {
-        context.fillStyle = integerToCss(attributes.special, foreground);
-        const lineY = attributes.strikethrough ? y + state.cellHeight / 2 : y + state.cellHeight - 2;
+      if (style.underline || style.strikethrough) {
+        context.fillStyle = integerToCss(style.special, style.foreground);
+        const lineY = style.strikethrough ? y + state.cellHeight / 2 : y + state.cellHeight - 2;
         context.fillRect(x, lineY, state.cellWidth, 1);
       }
     }
+    context.restore();
   }
-
+  state.dirtyRows.clear();
+  state.fullPaint = false;
+  metrics.paintFrames++;
+  metrics.paintedRows += rows.length;
+  if (window.lazyweb.testMode) metrics.paintMs += performance.now() - started;
   const cursorCell = state.grid[state.cursor.row]?.[state.cursor.column];
   const continuationCell = state.grid[state.cursor.row]?.[state.cursor.column + 1];
   const cursorColumns = cursorCell?.text && continuationCell?.text === '' ? 2 : 1;
@@ -286,88 +400,95 @@ function processRedraw(batch) {
     batch = batch.events;
   }
   const groups = Array.isArray(batch?.[0]) ? batch : [batch];
-  let shouldDraw = false;
   for (const group of groups) {
     if (!Array.isArray(group) || typeof group[0] !== 'string') continue;
     const [eventName, ...occurrences] = group;
     const calls = occurrences.length > 0 ? occurrences : [[]];
     for (const args of calls) {
       if (!Array.isArray(args)) continue;
+      state.redrawIncomplete = eventName !== 'flush';
       switch (eventName) {
         case 'grid_resize': {
-          inlinePreview.replaceChildren();
-          state.inlineSignature = '';
+          suspendInlineLayout();
           const [grid, columns, rows] = args;
           state.viewport.grid = grid;
           resizeGrid(columns, rows);
-          shouldDraw = true;
           break;
         }
         case 'default_colors_set':
           [state.foreground, state.background, state.special] = args;
-          shouldDraw = true;
+          invalidateGrid();
+          state.inlineSignature = '';
           break;
         case 'hl_attr_define': {
           const [id, rgbAttributes] = args;
+          if (state.highlights.has(id)) invalidateGrid();
           state.highlights.set(id, rgbAttributes || {});
+          highlightStyles.delete(id);
           break;
         }
         case 'grid_line': {
           const [, row, columnStart, cells] = args;
           setGridLine(row, columnStart, cells || []);
-          shouldDraw = true;
           break;
         }
         case 'grid_cursor_goto': {
           const [grid, row, column] = args;
+          if (row !== state.cursor.row) {
+            state.dirtyRows.add(state.cursor.row);
+            state.dirtyRows.add(row);
+          }
           state.cursor = { grid, row, column };
-          positionCursorOverlay(row, column);
-          shouldDraw = true;
           break;
         }
         case 'grid_clear':
           clearGrid();
-          shouldDraw = true;
           break;
         case 'grid_scroll': {
-          inlinePreview.replaceChildren();
-          state.inlineSignature = '';
+          suspendInlineLayout();
           const [, top, bottom, left, right, rowDelta, columnDelta] = args;
           scrollGrid(top, bottom, left, right, rowDelta, columnDelta);
-          shouldDraw = true;
           break;
         }
         case 'mode_change':
           state.mode = args[0] || state.mode;
           state.uiModeReceived = true;
-          updateModePresentation();
-          shouldDraw = true;
+          state.dirtyRows.add(state.cursor.row);
           break;
         case 'win_viewport': {
           const [grid, windowId, topLine, bottomLine, cursorLine, cursorColumn] = args;
+          const previous = state.uiViewports.get(windowId);
+          state.uiViewports.set(windowId, { grid, topLine, bottomLine });
+          if (state.uiViewports.size > 64) state.uiViewports.delete(state.uiViewports.keys().next().value);
           // In a composed single-grid UI the window grid can be 2 while the
           // screen cursor uses grid 1. Match the window, not the screen grid.
           if (!state.buffer?.windowId || windowId === state.buffer.windowId) {
-            state.viewport = { grid, windowId, topLine, bottomLine };
+            // RPC botline and snapshot line('w$') differ for a partially visible
+            // final line. Compare RPC bounds only to previous RPC bounds; the
+            // snapshot remains the sole authority for inline block coordinates.
+            if (!previous || grid !== previous.grid || topLine !== previous.topLine
+              || bottomLine !== previous.bottomLine) suspendInlineLayout();
             if (Number.isInteger(cursorLine)) {
+              // Image entry/exit changes physical screen rows even in short
+              // files whose topline/botline remain identical. Wait for the
+              // matching snapshot before moving surrounding rich blocks.
+              if (imageSourceRanges.some(block =>
+                shouldRenderInlineBlock(block, cursorLine) !== shouldRenderInlineBlock(block, state.sourceCursorLine))) {
+                suspendInlineLayout();
+              }
               state.sourceCursorLine = cursorLine;
               cursorStatusElement.textContent = `Ln ${cursorLine + 1}, Col ${cursorColumn + 1}`;
             }
-            revealCursorSource();
           }
           break;
         }
         case 'flush':
-          shouldDraw = true;
+          queueInlineRender();
           break;
         default:
           break;
       }
     }
-  }
-  if (shouldDraw) {
-    drawGrid();
-    queueInlineRender();
   }
 }
 
@@ -382,10 +503,13 @@ function calculateGridSize() {
 const resizeObserver = new ResizeObserver(() => {
   state.dpr = window.devicePixelRatio || 1;
   calculateGridSize();
-  drawGrid();
+  invalidateGrid();
+  queueFrame();
 });
 resizeObserver.observe(canvasShell);
-document.fonts.load('14px "LazyWeb Symbols"').then(() => { calculateGridSize(); drawGrid(); });
+document.fonts.load('14px "LazyWeb Symbols"').then(() => {
+  calculateGridSize(); invalidateGrid(); queueFrame();
+});
 
 function encodeLiteralText(text) {
   return text.replaceAll('<', '<LT>').replaceAll('\r\n', '<CR>').replaceAll('\n', '<CR>');
@@ -462,8 +586,12 @@ canvasShell.addEventListener('mousedown', (event) => {
   event.preventDefault();
   focusInput();
   const bounds = canvas.getBoundingClientRect();
-  const row = Math.floor((event.clientY - bounds.top) / state.cellHeight);
-  const column = Math.floor((event.clientX - bounds.left) / state.cellWidth);
+  // Virtual rows have no buffer position: clicks on the picture target its
+  // Markdown source, and the matching release keeps the same coordinates.
+  const picture = event.target.closest?.('.inline-image');
+  imageMousePosition = picture ? { row: Number(picture.dataset.screenRow), column: Number(picture.dataset.screenColumn) } : null;
+  const row = imageMousePosition?.row ?? Math.floor((event.clientY - bounds.top) / state.cellHeight);
+  const column = imageMousePosition?.column ?? Math.floor((event.clientX - bounds.left) / state.cellWidth);
   const buttons = ['left', 'middle', 'right'];
   window.lazyweb.mouse({
     grid: 0,
@@ -475,15 +603,17 @@ canvasShell.addEventListener('mousedown', (event) => {
   });
 });
 window.addEventListener('mouseup', (event) => {
-  if (!canvasShell.contains(event.target)) return;
+  const position = imageMousePosition;
+  imageMousePosition = null;
+  if (!position && !canvasShell.contains(event.target)) return;
   const bounds = canvas.getBoundingClientRect();
   window.lazyweb.mouse({
     grid: 0,
     button: ['left', 'middle', 'right'][event.button] || 'left',
     action: 'release',
     modifier: '',
-    row: Math.floor((event.clientY - bounds.top) / state.cellHeight),
-    column: Math.floor((event.clientX - bounds.left) / state.cellWidth),
+    row: position?.row ?? Math.floor((event.clientY - bounds.top) / state.cellHeight),
+    column: position?.column ?? Math.floor((event.clientX - bounds.left) / state.cellWidth),
   });
 });
 canvasShell.addEventListener('wheel', (event) => {
@@ -497,19 +627,13 @@ canvasShell.addEventListener('wheel', (event) => {
   }
 }, { passive: false });
 
-let previewTimer = null;
-
 function revealCursorSource() {
-  for (const element of inlinePreview.children) {
+  for (const element of [...inlinePreview.children]) {
     const start = Number(element.dataset.startLine) - 1;
     const end = Number(element.dataset.endLine) - 1;
     if (state.sourceCursorLine >= start && state.sourceCursorLine <= end) element.remove();
   }
   sourceStatusElement.textContent = `源码 · L${state.sourceCursorLine + 1}`;
-}
-
-async function blockHtml(block) {
-  return marked.parse(block.source);
 }
 
 function currentInlineSignature(buffer) {
@@ -519,11 +643,13 @@ function currentInlineSignature(buffer) {
     buffer.windowId,
     buffer.viewport?.leftColumn,
     buffer.viewport?.width,
-    buffer.text,
+    buffer.bufferId,
+    buffer.changedtick,
     state.sourceCursorLine,
     state.viewport.topLine,
     state.viewport.bottomLine,
     buffer.lineLayout,
+    buffer.imageRows,
     buffer.inlineAllowed,
     modeCategory(state.mode),
     state.columns,
@@ -533,31 +659,129 @@ function currentInlineSignature(buffer) {
   ]);
 }
 
-async function renderMermaidDiagram(diagram, revision) {
-  let safeSvg = mermaidSvgCache.get(diagram.source);
-  if (!safeSvg) {
-    const id = `lazyweb-mermaid-${revision}-${diagram.index}`;
-    const rendered = await mermaid.render(id, diagram.source);
-    safeSvg = DOMPurify.sanitize(rendered.svg, {
-      USE_PROFILES: { html: true, svg: true, svgFilters: true },
+function mermaidSvg(source) {
+  if (mermaidSvgCache.has(source)) return Promise.resolve(mermaidSvgCache.get(source));
+  if (mermaidPending.has(source)) return mermaidPending.get(source);
+  const job = (async () => {
+    metrics.mermaidRenders++;
+    const rendered = await mermaid.render(`lazyweb-mermaid-${++mermaidSequence}`, source);
+    const safeSvg = DOMPurify.sanitize(rendered.svg, { USE_PROFILES: { html: true, svg: true, svgFilters: true } });
+    mermaidSvgCache.set(source, safeSvg);
+    if (mermaidSvgCache.size > 32) mermaidSvgCache.delete(mermaidSvgCache.keys().next().value);
+    return safeSvg;
+  })();
+  mermaidPending.set(source, job);
+  job.finally(() => mermaidPending.delete(source)).catch(() => {});
+  return job;
+}
+
+function createImageContent(block, entry) {
+  // Images are never passed through innerHTML; only the bounded main-process
+  // loader may supply a data URL. Keep any surrounding paragraph text.
+  const description = document.createElement('div');
+  description.className = 'image-description';
+  description.innerHTML = DOMPurify.sanitize(marked.parser([block.token]), {
+    USE_PROFILES: { html: true }, FORBID_TAGS: ['img', 'picture', 'source', 'svg'],
+  });
+  entry.element.append(description);
+  const gallery = document.createElement('div');
+  gallery.className = 'image-gallery';
+  entry.element.append(gallery);
+  entry.pictures = block.images.slice(0, 8).map(image => {
+    const figure = document.createElement('figure');
+    const img = document.createElement('img');
+    img.alt = image.alt;
+    img.draggable = false;
+    img.decoding = 'async';
+    img.hidden = true;
+    const message = document.createElement('div');
+    message.className = 'image-message';
+    message.textContent = '正在加载图片…';
+    const caption = document.createElement('figcaption');
+    caption.textContent = image.title || image.alt || image.href;
+    figure.title = `${image.href}\n点击图片可编辑 Markdown 源码`;
+    figure.append(img); figure.append(message); figure.append(caption);
+    gallery.append(figure);
+    const picture = { ...image, img, message, state: 'idle', tick: null };
+    img.onload = () => { picture.state = 'loaded'; img.hidden = false; message.hidden = true; };
+    img.onerror = () => {
+      picture.state = 'error'; img.hidden = true; message.hidden = false;
+      message.textContent = '图片无法解码，请检查文件内容';
+    };
+    return picture;
+  });
+}
+
+function loadImageContent(block, entry, buffer) {
+  for (const picture of entry.pictures || []) {
+    if (picture.state === 'loaded' || picture.state === 'loading' || picture.tick === buffer.changedtick) continue;
+    picture.tick = buffer.changedtick;
+    picture.state = 'loading';
+    const job = window.lazyweb.loadImage({ bufferId: buffer.bufferId, changedtick: buffer.changedtick, href: picture.href });
+    job.then(result => {
+      if (inlineNodes.get(block.id) !== entry) return;
+      if (!result.ok) {
+        picture.state = 'error';
+        picture.message.textContent = result.stale ? '内容已更新，正在等待图片重试…' : result.message;
+        // A newer snapshot may already have arrived while this RPC was pending.
+        if (result.stale && state.buffer?.changedtick !== picture.tick) {
+          state.inlineSignature = ''; queueInlineRender();
+        }
+        return;
+      }
+      entry.imageBytes = (entry.imageBytes || 0) + result.dataUrl.length;
+      picture.img.src = result.dataUrl;
+      // onload exposes the image only once decoding succeeds.
+    }).catch(error => {
+      picture.state = 'error'; picture.message.textContent = `图片加载失败：${error.message}`;
     });
-    mermaidSvgCache.set(diagram.source, safeSvg);
-    if (mermaidSvgCache.size > 32) {
-      mermaidSvgCache.delete(mermaidSvgCache.keys().next().value);
-    }
-  }
-  diagram.node.innerHTML = safeSvg;
-  const svg = diagram.node.querySelector('svg');
-  if (svg) {
-    svg.removeAttribute('height');
-    svg.setAttribute('width', '100%');
-    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   }
 }
 
-async function renderInlinePreview() {
+function createInlineNode(block) {
+  const element = document.createElement('div');
+  element.className = `inline-block inline-${block.kind}`;
+  const entry = { element, source: block.source };
+  metrics.domCreates++;
+  if (block.kind === 'image') {
+    createImageContent(block, entry);
+  } else if (block.kind === 'mermaid') {
+    const diagram = document.createElement('div');
+    diagram.className = 'mermaid mermaid-fallback';
+    diagram.textContent = block.source;
+    element.append(diagram);
+    // Complete this node only; never delay all other content or reinsert a
+    // detached node after the cursor has entered its source.
+    mermaidSvg(block.source).then(svgMarkup => {
+      if (inlineNodes.get(block.id) !== entry) return;
+      diagram.innerHTML = svgMarkup;
+      diagram.classList.remove('mermaid-fallback');
+      const svg = diagram.querySelector('svg');
+      if (svg) {
+        svg.removeAttribute('height');
+        svg.setAttribute('width', '100%');
+        svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+      }
+    }).catch(error => {
+      if (inlineNodes.get(block.id) !== entry) return;
+      statusElement.dataset.level = 'warning';
+      statusElement.textContent = `Mermaid 渲染失败，已显示源码：${error.message}`;
+    });
+  } else {
+    metrics.htmlRenders++;
+    element.innerHTML = DOMPurify.sanitize(marked.parse(block.source), {
+      USE_PROFILES: { html: true, svg: true, svgFilters: true, mathMl: true },
+      FORBID_TAGS: ['img', 'picture', 'source', 'image'],
+    });
+  }
+  inlineNodes.set(block.id, entry);
+  return entry;
+}
+
+function renderInlinePreview() {
   const buffer = state.buffer;
-  if (!buffer || !state.inlineEnabled || buffer.inlineAllowed === false || ['visual', 'select'].includes(modeCategory(state.mode))) {
+  revealCursorSource();
+  if (!buffer || state.layoutPending || !state.inlineEnabled || buffer.inlineAllowed === false || ['visual', 'select'].includes(modeCategory(state.mode))) {
     inlinePreview.replaceChildren();
     state.inlineSignature = '';
     return;
@@ -571,20 +795,21 @@ async function renderInlinePreview() {
 
   const signature = currentInlineSignature(buffer);
   if (signature === state.inlineSignature) return;
-  const revision = state.previewRevision;
-
   try {
-    const sourceText = buffer.text || '';
-    const blocks = collectInlineBlocks(sourceText, marked.lexer(sourceText));
-    const fragment = document.createDocumentFragment();
-    const diagrams = [];
+    const documentIdentity = `${buffer.bufferId}\0${buffer.filePath}`;
+    if (activeDocument !== documentIdentity) {
+      inlineNodes.clear();
+      inlinePreview.replaceChildren();
+      activeDocument = documentIdentity;
+    }
+    documentCache.get(buffer);
     const topLine = Number.isInteger(state.viewport.topLine) ? state.viewport.topLine : 0;
     const bottomLine = effectiveBottomLine(topLine, state.viewport.bottomLine, state.rows);
     const layout = new Map((buffer.lineLayout || []).map(item => [item.line, item]));
-    for (const block of blocks) {
-      if (revision !== state.previewRevision) return;
-      if (block.end < topLine || block.start >= bottomLine) continue;
+    const desired = [];
+    for (const block of documentCache.visible(topLine, bottomLine)) {
       if (!shouldRenderInlineBlock(block, state.sourceCursorLine)) continue;
+      if (block.kind === 'image' && !(buffer.imageRows?.[block.end] > 0)) continue;
 
       const first = layout.get(block.start);
       const last = layout.get(block.end);
@@ -596,10 +821,13 @@ async function renderInlinePreview() {
         if (!layout.has(line + 1) || layout.get(line)?.endRow !== layout.get(line + 1)?.row) contiguous = false;
       }
       if (!contiguous) continue;
-      const element = document.createElement('div');
-      element.className = `inline-block inline-${block.kind}`;
+      const entry = inlineNodes.get(block.id) || createInlineNode(block);
+      if (block.kind === 'image') loadImageContent(block, entry, buffer);
+      const element = entry.element;
       element.dataset.startLine = String(block.start + 1);
       element.dataset.endLine = String(block.end + 1);
+      element.dataset.screenRow = String(first.row);
+      element.dataset.screenColumn = String(buffer.viewport.leftColumn || 0);
       element.style.top = `${first.row * state.cellHeight}px`;
       element.style.height = `${Math.max(state.cellHeight, (last.endRow - first.row) * state.cellHeight)}px`;
       element.style.left = `${(buffer.viewport.leftColumn || 0) * state.cellWidth}px`;
@@ -607,38 +835,31 @@ async function renderInlinePreview() {
       element.style.right = 'auto';
       element.style.background = integerToCss(state.background, '#11111b');
 
-      if (block.kind === 'mermaid') {
-        const diagram = document.createElement('div');
-        diagram.className = 'mermaid';
-        element.append(diagram);
-        diagrams.push({ node: diagram, source: block.source, index: diagrams.length });
-      } else {
-        const rendered = await blockHtml(block);
-        element.innerHTML = DOMPurify.sanitize(rendered, {
-          USE_PROFILES: { html: true, svg: true, svgFilters: true, mathMl: true },
-        });
-      }
-      fragment.append(element);
+      desired.push(element);
     }
-
-    const mermaidErrors = [];
-    for (const diagram of diagrams) {
-      try {
-        await renderMermaidDiagram(diagram, revision);
-      } catch (error) {
-        diagram.node.classList.add('mermaid-fallback');
-        diagram.node.textContent = diagram.source;
-        mermaidErrors.push(error.message);
+    const wanted = new Set(desired);
+    for (const node of [...inlinePreview.children]) if (!wanted.has(node)) node.remove();
+    let next = inlinePreview.firstChild;
+    for (const node of desired) {
+      if (node === next) next = next.nextSibling;
+      else inlinePreview.insertBefore(node, next);
+    }
+    // Bound detached DOM retention while keeping the current visible blocks.
+    let retainedImages = 0, retainedImageBytes = 0;
+    for (const entry of inlineNodes.values()) {
+      retainedImages += entry.pictures?.length || 0;
+      retainedImageBytes += entry.imageBytes || 0;
+    }
+    for (const [id, entry] of inlineNodes) {
+      if (wanted.has(entry.element)) continue;
+      if (inlineNodes.size > 256 || (entry.pictures && (retainedImages > 12 || retainedImageBytes > 32 * 1024 * 1024))) {
+        inlineNodes.delete(id);
+        retainedImages -= entry.pictures?.length || 0;
+        retainedImageBytes -= entry.imageBytes || 0;
       }
     }
-    if (revision !== state.previewRevision) return;
-    inlinePreview.replaceChildren(fragment);
     state.inlineSignature = signature;
     revealCursorSource();
-    if (mermaidErrors.length > 0) {
-      statusElement.dataset.level = 'warning';
-      statusElement.textContent = `Mermaid 渲染失败，已显示源码：${mermaidErrors[0]}`;
-    }
   } catch (error) {
     state.inlineSignature = '';
     statusElement.dataset.level = 'warning';
@@ -646,24 +867,24 @@ async function renderInlinePreview() {
   }
 }
 
-function queueInlineRender(delay = 35) {
-  state.previewRevision += 1;
-  // Bounded throttle: held keys must not postpone rendering indefinitely.
-  if (previewTimer !== null) return;
-  previewTimer = setTimeout(() => {
-    previewTimer = null;
-    renderInlinePreview();
-  }, delay);
+function queueInlineRender() {
+  inlineRequested = true;
+  queueFrame();
 }
 
-window.lazyweb.onBuffer((buffer) => {
+window.lazyweb.onBuffer((snapshot) => {
+  // Retain delivered content even if its viewport is already superseded.
+  // Subsequent metadata-only snapshots refer to this exact buffer/tick pair.
+  const buffer = snapshotStore.receive(snapshot);
+  if (!buffer) { window.lazyweb.refreshBuffer(); return; }
   if (Number.isInteger(buffer.uiRevision) && buffer.uiRevision < state.uiRevision) return;
-  const contentChanged = state.buffer?.text !== buffer.text;
   state.buffer = buffer;
+  acceptInlineLayout();
   state.sourceCursorLine = buffer.cursorLine;
+  syncImagePlan();
   if (buffer.viewport) state.viewport = { ...state.viewport, ...buffer.viewport };
-  if (contentChanged) inlinePreview.replaceChildren();
-  revealCursorSource();
+  // Source reveal, edited-block replacement and buffer switches commit in the
+  // same animation frame as Canvas. Unchanged blocks stay continuously attached.
   fileElement.textContent = `${buffer.modified ? '● ' : ''}${buffer.filePath || '[No Name]'}`;
   fileElement.title = buffer.filePath || '[No Name]';
   document.title = `LazyWeb ${version}${buffer.modified ? ' · 未保存' : ''}`;
@@ -672,14 +893,13 @@ window.lazyweb.onBuffer((buffer) => {
   // also be allowed to restore the correct input focus after Escape.
   if (buffer.mode && (!state.uiModeReceived || modeCategory(buffer.mode) !== modeCategory(state.mode))) {
     state.mode = buffer.mode;
-    updateModePresentation();
+    state.dirtyRows.add(state.cursor.row);
   }
   cursorStatusElement.textContent = `Ln ${(buffer.cursorLine ?? 0) + 1}, Col ${(buffer.cursorColumn ?? 0) + 1}`;
   // The composed grid owns the screen cursor, including command-line and
   // plugin prompts. A buffer snapshot describes the text cursor and must not
   // move the visible cursor away from an active ':' or '/' prompt.
-  drawGrid();
-  queueInlineRender(0);
+  queueInlineRender();
 });
 
 window.lazyweb.onRedraw(processRedraw);
@@ -700,12 +920,25 @@ previewToggle.addEventListener('click', () => {
   inlinePreview.classList.toggle('is-disabled', !state.inlineEnabled);
   previewToggle.textContent = `行内渲染：${state.inlineEnabled ? '开' : '关'}`;
   previewToggle.setAttribute('aria-pressed', String(state.inlineEnabled));
-  queueInlineRender(0);
+  syncImagePlan();
+  queueInlineRender();
 });
 
 state.grid = makeGrid();
 calculateGridSize();
-drawGrid();
+queueFrame();
+
+if (window.lazyweb.testMode) {
+  window.__lazywebTest = Object.freeze({
+    metrics: () => ({ ...metrics, parses: documentCache.parseCount - parseBaseline }),
+    resetMetrics: () => {
+      for (const key of Object.keys(metrics)) metrics[key] = 0;
+      parseBaseline = documentCache.parseCount;
+    },
+    fullPaint: () => { invalidateGrid(); drawGrid(); },
+    redraw: processRedraw,
+  });
+}
 
 // Keep direct reference so bundlers do not tree-shake KaTeX's runtime helpers.
 void katex;

@@ -7,6 +7,8 @@ const path = require('node:path');
 const { attach } = require('neovim');
 const { toIpcValue } = require('./src/rpc-values.cjs');
 const { backendProfile } = require('./src/backend-profile.cjs');
+const { LocalImageLoader } = require('./src/image-loader.cjs');
+const imageLoader = new LocalImageLoader();
 
 const APP_ROOT = __dirname;
 const DEFAULT_FILE = path.join(APP_ROOT, 'examples', 'welcome.md');
@@ -17,6 +19,8 @@ let nvimProcess = null;
 let shuttingDown = false;
 let bufferTimer = null;
 let bufferPublishPending = false;
+let deliveredContent = {};
+let forceBufferContent = false;
 let uiRevision = 0;
 let closeApproved = false;
 let closePending = false;
@@ -102,12 +106,20 @@ async function publishBuffer() {
   if (bufferPublishPending) { scheduleBufferPublish(); return; }
   bufferPublishPending = true;
   const revision = uiRevision;
+  const forceContent = forceBufferContent;
+  forceBufferContent = false;
   try {
     // One RPC reads content, cursor and viewport in the same Neovim turn.
-    const snapshot = await nvim.request('nvim_exec_lua', [snapshotLua, []]);
-    if (revision !== uiRevision) { scheduleBufferPublish(); return; }
+    const snapshot = await nvim.request('nvim_exec_lua', [snapshotLua, [forceContent ? {} : deliveredContent]]);
+    if (revision !== uiRevision) {
+      forceBufferContent ||= forceContent;
+      scheduleBufferPublish();
+      return;
+    }
     send('nvim:buffer', { ...snapshot, uiRevision: revision });
+    deliveredContent = { bufferId: snapshot.bufferId, changedtick: snapshot.changedtick };
   } catch (error) {
+    forceBufferContent ||= forceContent;
     if (!shuttingDown) send('nvim:status', { level: 'warning', message: error.message });
   } finally {
     bufferPublishPending = false;
@@ -116,7 +128,7 @@ async function publishBuffer() {
 
 function scheduleBufferPublish() {
   if (bufferTimer !== null) return;
-  bufferTimer = setTimeout(() => { bufferTimer = null; publishBuffer(); }, 25);
+  bufferTimer = setTimeout(() => { bufferTimer = null; publishBuffer(); }, 16);
 }
 
 async function startNeovim() {
@@ -167,8 +179,9 @@ async function startNeovim() {
   });
   nvim.on('notification', (method, args) => {
     if (method === 'redraw') {
-      send('nvim:redraw', { events: normaliseRedraw(args), revision: ++uiRevision });
-      scheduleBufferPublish();
+      const events = normaliseRedraw(args);
+      send('nvim:redraw', { events, revision: ++uiRevision });
+      if (events.some(group => group[0] === 'flush')) scheduleBufferPublish();
     }
   });
 
@@ -188,11 +201,40 @@ async function startNeovim() {
   augroup END
   setlocal conceallevel=0 concealcursor=
   set noshowmode noshowcmd`, { output: false }]);
+  await nvim.request('nvim_exec_lua', [fs.readFileSync(path.join(APP_ROOT, 'runtime', 'images.lua'), 'utf8'), []]);
   send('nvim:status', { level: 'ready', message: `已连接 [${spec.profile.name}]：${spec.command}` });
   await publishBuffer();
 }
 
 function registerIpc() {
+  const trusted = event => windowRef && event.sender === windowRef.webContents
+    && event.senderFrame === windowRef.webContents.mainFrame;
+  ipcMain.handle('nvim:image-layout', async (event, payload) => {
+    if (!trusted(event) || !nvim) return false;
+    const accepted = await nvim.request('nvim_exec_lua', [
+      'return _G.lazyweb_images and _G.lazyweb_images.set_plan(...) or false', [payload]]);
+    scheduleBufferPublish();
+    return accepted;
+  });
+  ipcMain.handle('nvim:load-image', async (event, payload) => {
+    if (!trusted(event) || !nvim) return { ok: false, message: '编辑器尚未连接' };
+    try {
+      if (!Number.isInteger(payload?.bufferId) || !Number.isInteger(payload?.changedtick)
+          || typeof payload?.href !== 'string' || payload.href.length > 4096) throw new Error('图片请求无效');
+      if ((process.env.LAZYWEB_BACKEND || '').toLowerCase() === 'wsl') throw new Error('WSL 后端的图片读取暂未接入；请使用本机后端');
+      const filePath = await nvim.request('nvim_exec_lua', [`
+        local p = ...
+        local b = vim.api.nvim_get_current_buf()
+        if b ~= p.bufferId or vim.api.nvim_buf_get_changedtick(b) ~= p.changedtick then return vim.NIL end
+        return vim.api.nvim_buf_get_name(b)`, [{ bufferId: payload.bufferId, changedtick: payload.changedtick }]]);
+      if (filePath == null) return { ok: false, stale: true };
+      return { ok: true, ...await imageLoader.load(filePath, payload.href) };
+    } catch (error) {
+      const message = error.code === 'ENOENT' ? '找不到图片，请检查相对路径'
+        : error.code === 'EACCES' || error.code === 'EPERM' ? '没有读取图片的权限' : error.message;
+      return { ok: false, message };
+    }
+  });
   ipcMain.on('nvim:input', async (_event, keys) => {
     if (!nvim || typeof keys !== 'string' || keys.length > 8192) return;
     try {
@@ -232,6 +274,7 @@ function registerIpc() {
   });
 
   ipcMain.handle('nvim:refresh-buffer', async () => {
+    forceBufferContent = true;
     await publishBuffer();
     return true;
   });

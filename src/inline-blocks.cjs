@@ -4,6 +4,18 @@ function newlineCount(value) {
   return (value.match(/\n/g) || []).length;
 }
 
+function paragraphImages(token) {
+  const images = [];
+  function visit(tokens) {
+    for (const item of tokens || []) {
+      if (item.type === 'image') images.push({ href: item.href, alt: item.text || '', title: item.title || '' });
+      else if (item.tokens) visit(item.tokens);
+    }
+  }
+  if (token.type === 'paragraph') visit(token.tokens);
+  return images;
+}
+
 function collectInlineBlocks(text, tokens) {
   const blocks = [];
   let searchOffset = 0;
@@ -22,7 +34,8 @@ function collectInlineBlocks(text, tokens) {
 
     if (token.type === 'space' || visibleRaw.trim().length === 0) continue;
     const isMermaid = token.type === 'code' && /^mermaid(?:\s|$)/i.test(token.lang || '');
-    const kind = isMermaid ? 'mermaid'
+    const images = paragraphImages(token);
+    const kind = images.length ? 'image' : isMermaid ? 'mermaid'
       : token.type === 'blockKatex' ? 'math'
         : token.type === 'blockquote' ? 'quote'
           : token.type;
@@ -32,6 +45,7 @@ function collectInlineBlocks(text, tokens) {
       end,
       source: isMermaid ? token.text : visibleRaw,
       token,
+      images,
     });
   }
   return blocks;

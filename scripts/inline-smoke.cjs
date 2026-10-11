@@ -17,7 +17,7 @@ async function run() {
   const source = fs.readFileSync(path.join(root, 'examples', 'welcome.md'), 'utf8');
   const blocks = collectInlineBlocks(source, marked.lexer(source));
   const kinds = new Set(blocks.map((block) => block.kind));
-  const required = ['heading', 'paragraph', 'quote', 'list', 'math', 'mermaid', 'table', 'code'];
+  const required = ['heading', 'paragraph', 'quote', 'list', 'math', 'mermaid', 'table', 'code', 'image'];
 
   for (const kind of required) {
     process.stdout.write(`[${kinds.has(kind) ? 'OK' : 'FAIL'}] Inline block: ${kind}\n`);

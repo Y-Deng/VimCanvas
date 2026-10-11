@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="280" viewBox="0 0 960 280">
+  <rect width="960" height="280" rx="20" fill="#18212d"/>
+  <g font-family="Segoe UI,Arial,sans-serif">
+    <text x="32" y="43" fill="#d8dee9" font-size="22" font-weight="600">LazyWeb · Local image preview</text>
+    <g stroke="#455469" stroke-width="2">
+      <rect x="32" y="80" width="256" height="125" rx="12" fill="#233d40"/>
+      <rect x="352" y="80" width="256" height="125" rx="12" fill="#28354d"/>
+      <rect x="672" y="80" width="256" height="125" rx="12" fill="#3b2e4d"/>
+    </g>
+    <g fill="#d8dee9" text-anchor="middle" font-size="22" font-weight="600">
+      <text x="160" y="126">Markdown</text>
+      <text x="480" y="126">Neovim / LazyVim</text>
+      <text x="800" y="126">Web rendering</text>
+    </g>
+    <g fill="#acb8c9" text-anchor="middle" font-size="15">
+      <text x="160" y="165">![image](./images/demo.svg)</text>
+      <text x="480" y="165">Real buffer · Native editing</text>
+      <text x="800" y="165">In-place · Fit · Cached</text>
+    </g>
+    <g stroke="#8bd5ca" stroke-width="3" fill="none">
+      <path d="M300 142h38m-10-8 10 8-10 8"/>
+      <path d="M620 142h38m-10-8 10 8-10 8"/>
+    </g>
+    <text x="32" y="246" fill="#8bd5ca" font-size="16">Move onto the image line to edit its source. Move away to preview.</text>
+  </g>
+</svg>

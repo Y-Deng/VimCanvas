@@ -4,6 +4,7 @@ const { spawn } = require('node:child_process');
 const path = require('node:path');
 const fs = require('node:fs');
 const { attach } = require('neovim');
+const assert = require('node:assert/strict');
 const { toIpcValue } = require('../src/rpc-values.cjs');
 
 const root = path.resolve(__dirname, '..');
@@ -36,12 +37,16 @@ async function run() {
   const modeChanges = [];
   const ipcErrors = [];
   let viewportHandleWasNormalized = false;
+  let latestViewport = null;
   client.on('notification', (method, args) => {
     if (method !== 'redraw') return;
     try {
       const wire = structuredClone(toIpcValue(args));
       for (const group of wire) {
-        if (group[0] === 'win_viewport') viewportHandleWasNormalized = typeof group[1][1] === 'number';
+        if (group[0] === 'win_viewport') {
+          viewportHandleWasNormalized = typeof group[1][1] === 'number';
+          latestViewport = group[group.length - 1];
+        }
       }
     } catch (error) { ipcErrors.push(error.message); }
     notificationCount += 1;
@@ -70,6 +75,20 @@ async function run() {
     setlocal conceallevel=0 concealcursor=
     set noshowmode noshowcmd`, { output: false }]);
     await delay(180);
+    const viewportSamples = [];
+    for (const keys of ['gg', '2j', 'l', 'h', 'G', 'k']) {
+      await client.request('nvim_input', [keys]);
+      await delay(50);
+      const view = await client.request('nvim_exec_lua', [fs.readFileSync(path.join(root, 'runtime/snapshot.lua'), 'utf8'), []]);
+      assert(latestViewport && Number.isInteger(latestViewport[3]));
+      viewportSamples.push({ rpc: latestViewport.slice(2, 4), snapshot: [view.viewport.topLine, view.viewport.bottomLine] });
+      process.stdout.write(`[VIEWPORT] ${keys}: rpc=${JSON.stringify(latestViewport)}, snapshot=${JSON.stringify(view.viewport)}\n`);
+    }
+    for (const sample of viewportSamples.slice(1, 4)) {
+      assert.deepEqual(sample.rpc, viewportSamples[0].rpc);
+      assert.deepEqual(sample.snapshot, viewportSamples[0].snapshot);
+    }
+    process.stdout.write('[OK] Stationary cursor movement preserves each viewport source independently\n');
     await client.request('nvim_ui_try_resize', [96, 32]);
     await client.request('nvim_input', ['G']);
     await delay(60);
@@ -77,9 +96,25 @@ async function run() {
     await delay(100);
     const insertApiMode = await client.request('nvim_get_mode', []);
     const insertSnapshot = await client.request('nvim_exec_lua', [fs.readFileSync(path.join(root, 'runtime/snapshot.lua'), 'utf8'), []]);
+    const snapshotLua = fs.readFileSync(path.join(root, 'runtime/snapshot.lua'), 'utf8');
+    const acknowledged = { bufferId: insertSnapshot.bufferId, changedtick: insertSnapshot.changedtick };
+    assert.equal(typeof insertSnapshot.text, 'string');
+    const metadata = await client.request('nvim_exec_lua', [snapshotLua, [acknowledged]]);
+    assert.equal(metadata.text, undefined);
+    assert.equal(metadata.changedtick, acknowledged.changedtick);
+    process.stdout.write('[OK] Unchanged-buffer snapshot omits full text\n');
     process.stdout.write(`[INFO] Insert API mode=${insertApiMode.mode}, Lua snapshot mode=${insertSnapshot.mode}\n`);
     await client.request('nvim_input', ['PROTOCOL_SMOKE_OK']);
     await delay(60);
+    const changedSnapshot = await client.request('nvim_exec_lua', [snapshotLua, [acknowledged]]);
+    assert(changedSnapshot.changedtick > acknowledged.changedtick);
+    assert(changedSnapshot.text.includes('PROTOCOL_SMOKE_OK'));
+    const forcedSnapshot = await client.request('nvim_exec_lua', [snapshotLua, [{}]]);
+    assert.equal(forcedSnapshot.text, changedSnapshot.text);
+    const otherBufferSnapshot = await client.request('nvim_exec_lua', [snapshotLua,
+      [{ bufferId: -1, changedtick: changedSnapshot.changedtick }]]);
+    assert.equal(otherBufferSnapshot.text, changedSnapshot.text);
+    process.stdout.write('[OK] Edits, explicit refresh and buffer identity mismatch return complete current text\n');
     await client.request('nvim_input', ['<Esc>']);
     await delay(120);
     await client.request('nvim_set_option_value', ['mouse', 'a', { scope: 'global' }]);

@@ -8,11 +8,13 @@ const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
 const output = path.resolve(process.env.LAZYWEB_QA_OUTPUT || path.join(root, '../../work/lazyweb-qa'));
 fs.mkdirSync(output, { recursive: true });
+fs.cpSync(path.join(root, 'examples/images'), path.join(output, 'images'), { recursive: true });
 const original = fs.readFileSync(path.join(root, 'examples/welcome.md'), 'utf8').replaceAll('\r\n', '\n').trimEnd();
 const fixture = path.join(output, 'qa-welcome.md');
 fs.writeFileSync(fixture, original + '\n');
 process.env.LAZYWEB_START_FILE = fixture;
 process.env.LAZYWEB_PROFILE = 'clean';
+process.env.LAZYWEB_TEST_MODE = '1';
 app.setPath('userData', path.join(output, 'profile'));
 const report = [];
 const log = message => {
@@ -52,7 +54,7 @@ async function run(win) {
     await waitFor(`![...document.querySelectorAll('.inline-block')].some(e => +e.dataset.startLine <= ${line} && +e.dataset.endLine >= ${line})`, 'source uncovered at line ' + line);
   };
   const screenshot = async name => fs.writeFileSync(path.join(output, name + '.png'), (await win.webContents.capturePage()).toPNG());
-  await evaluate(`window.__qaModes=[];window.__qaEvents=[];window.__qaErrors=[];window.addEventListener('error',e=>window.__qaErrors.push(e.message)); window.lazyweb.onRedraw(b => { window.__qaEvents.push(b); const events=b.events||b; window.__qaModes.push(...(typeof events[0]==='string' ? [events] : events).filter(e=>e[0]==='mode_change')); }); window.lazyweb.onBuffer(b => { window.__qaBuffer = b; }); window.lazyweb.refreshBuffer();`);
+  await evaluate(`window.__qaModes=[];window.__qaEvents=[];window.__qaErrors=[];window.addEventListener('error',e=>window.__qaErrors.push(e.message)); window.lazyweb.onRedraw(b => { window.__qaEvents.push(b); const events=b.events||b; window.__qaModes.push(...(typeof events[0]==='string' ? [events] : events).filter(e=>e[0]==='mode_change')); }); window.lazyweb.onBuffer(b => { window.__qaBuffer = {...window.__qaBuffer,...b}; }); window.lazyweb.refreshBuffer();`);
   await waitFor(`window.__qaBuffer?.text && document.querySelector('#mode-status').textContent === 'NORMAL'`, 'initial real backend + NORMAL');
   await waitFor(`document.querySelector('.inline-mermaid svg text')?.textContent.length > 0`, 'Mermaid visible text labels');
   await evaluate(`document.querySelector('#nvim-canvas').focus()`);
@@ -60,6 +62,42 @@ async function run(win) {
   await screenshot('01-normal-list-source');
   await go(17);
   await screenshot('02-normal-formula-source');
+  await evaluate(`
+    window.__retainedMermaid = document.querySelector('.inline-mermaid');
+    window.__lazywebTest.resetMetrics();
+    window.__previewStability = { frames: 0, missing: 0, detachments: 0, active: true };
+    window.__previewObserver = new MutationObserver(records => {
+      for (const r of records) for (const node of r.removedNodes)
+        if (node === window.__retainedMermaid) window.__previewStability.detachments++;
+    });
+    window.__previewObserver.observe(document.querySelector('#inline-preview'), { childList: true });
+    const sample = () => {
+      if (!window.__previewStability.active) return;
+      window.__previewStability.frames++;
+      if (!window.__retainedMermaid.isConnected) window.__previewStability.missing++;
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  `);
+  await go(19);
+  await go(17);
+  await delay(100);
+  assert(await evaluate(`document.querySelector('.inline-mermaid') === window.__retainedMermaid`));
+  assert.equal((await evaluate('window.__lazywebTest.metrics()')).parses, 0);
+  const stability = await evaluate(`window.__previewStability.active=false; window.__previewObserver.disconnect(); window.__previewStability`);
+  assert(stability.frames > 0);
+  assert.equal(stability.missing, 0, 'unaffected Mermaid stays visible on every sampled frame');
+  assert.equal(stability.detachments, 0, 'navigation never detaches unaffected Mermaid');
+  log('PASS frame-by-frame navigation keeps unaffected preview continuously attached');
+  log('PASS navigation reuses parsed document and Mermaid DOM');
+  assert(await evaluate(`(() => {
+    const c=document.querySelector('#nvim-canvas'), ctx=c.getContext('2d');
+    const partial=ctx.getImageData(0,0,c.width,c.height).data;
+    window.__lazywebTest.fullPaint();
+    const full=ctx.getImageData(0,0,c.width,c.height).data;
+    return partial.every((value,i)=>value===full[i]);
+  })()`));
+  log('PASS partial Canvas painting matches a full repaint pixel-for-pixel');
   press('i');
   await waitFor(`document.querySelector('#mode-status').textContent === 'INSERT' && document.activeElement.id === 'ime-input'`, 'Insert mode has editable IME focus');
   await type('xy');

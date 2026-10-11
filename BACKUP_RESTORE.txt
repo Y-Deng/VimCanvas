@@ -1,4 +1,10 @@
-LazyWeb 0.2.1 — 版本备份与恢复
+LazyWeb 0.2.4 — 版本备份与恢复
+
+当前版本（2026-10-11）
+0.2.4 包含自 v0.2.1 以来的渲染缓存/脏行优化、光标移动闪烁修复及本地图片功能。
+IMAGE_SUPPORT.txt 与 PERFORMANCE_RESULTS.txt 保留各实现阶段的验证边界；
+其中“未提交/未推送”等措辞是当时的状态，不代表后续备份操作的结果。
+Electron 图像回归尚未完成，不把此标签视为已经过完整 GUI 验收的稳定发行版。
 
 备份范围
 包含源码、npm 锁文件、示例、字体及许可证、自动测试、验证报告和截图。
@@ -23,7 +29,10 @@ Windows 恢复（在仓库根目录，用 PowerShell 执行）
 6. 运行 npm start。首次插件启动可能需要联网下载 Blink、Treesitter、Mason 工具。
    Treesitter 编译需要可用 C 编译器；当前验证机器使用已安装 LLVM Clang。
    LuaLS 版本为 3.19.1；其他 Mason/解析器资产并未做离线归档，后续下载可能变化。
-7. 执行 npm run check、npm run test:protocol、npm run test:lazyvim 重新验证。
+7. 执行 npm run check、npm run test:protocol、npm run test:images、
+   npm run test:renderer-state、npm run test:lazyvim 重新验证。
+   安装项目内 LazyVim 后可运行 node scripts/image-protocol-smoke.cjs --lazyvim。
+   在正常桌面环境执行 npm run test:images-gui 检查图片的实际解码与显示。
    新机器恢复未在本次备份中完成全套实机验证，不保证未安装的系统依赖自动补齐。
 
 后续更新配置
@@ -32,6 +41,22 @@ Windows 恢复（在仓库根目录，用 PowerShell 执行）
 Git 提交不会自动包含 vendor 下的修改。
 
 Git 备份
-main 为开发分支，v0.2.1 为本次基线标签。
-Git bundle 可用 git clone <bundle文件路径> <新目录> 恢复本地源码和标签。
+main 为开发分支，v0.2.1 保留为最初基线，v0.2.4 标记当前备份版本。
+本地备份在项目旁的 outputs 目录，不提交到 Git 仓库中：
+  lazyweb-v0.2.4.bundle       完整本地 Git 历史、main 与标签
+  lazyweb-v0.2.4-source.zip   v0.2.4 的源码/配置快照（不含 .git 历史）
+  lazyweb-v0.2.4-backup.txt   提交号、SHA-256、验证与远程同步状态
+原有 v0.2.1 备份保持不变。
+
+Git bundle 可用 git clone <bundle文件路径> <新的空目录> 恢复本地源码和标签。
+恢复示例（在包含 bundle 的目录中）：
+  git bundle verify .\lazyweb-v0.2.4.bundle
+  git clone .\lazyweb-v0.2.4.bundle .\lazyweb-restored
+  git -C .\lazyweb-restored switch -c restore-v0.2.4 v0.2.4
+bundle 克隆后的 origin 指向本地 bundle；如需连接 GitHub，执行：
+  git -C .\lazyweb-restored remote set-url origin https://github.com/Y-Deng/Vim_GUI.git
+
+仅当确认远程仓库仍为 PRIVATE 时，执行普通推送（不使用 force）：
+  git push --atomic -u origin main v0.2.4
+若远程已有不同提交导致拒绝，应先检查差异，不能强制覆盖。
 GitHub 远程地址、私密属性与提交校验结果，以最终交付信息为准。

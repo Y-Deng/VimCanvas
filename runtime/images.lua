@@ -1,0 +1,86 @@
+-- Image height is presentation-only: no blank lines are inserted in the file.
+local M = { ns = vim.api.nvim_create_namespace('lazyweb.images'), rows = {}, plan = nil }
+local signature = ''
+local marked_buffer = nil
+
+function M.allowed(window)
+  local windows = vim.api.nvim_tabpage_list_wins(0)
+  local allowed = #windows == 1
+  local zen = package.loaded['snacks.zen']
+  local config = vim.api.nvim_win_get_config(window)
+  if zen and zen.win and zen.win.win == window and config.relative ~= '' then
+    allowed = true
+    for _, other in ipairs(windows) do
+      if other ~= window then
+        local other_config = vim.api.nvim_win_get_config(other)
+        if other_config.relative ~= '' and not other_config.hide
+            and (other_config.zindex or 50) >= (config.zindex or 50) then allowed = false end
+      end
+    end
+  end
+  local mode = vim.api.nvim_get_mode().mode:sub(1, 1)
+  return allowed and vim.fn.pumvisible() == 0
+    and not (mode == 'v' or mode == 'V' or mode == '\22' or mode == 's' or mode == 'S' or mode == '\19')
+end
+
+function M.refresh()
+  local win = vim.api.nvim_get_current_win()
+  local buf = vim.api.nvim_win_get_buf(win)
+  local wanted = {}
+  local rows = {}
+  local p = M.plan
+  if p and p.enabled and p.bufferId == buf
+      and p.changedtick == vim.api.nvim_buf_get_changedtick(buf) and M.allowed(win) then
+    local cursor = vim.api.nvim_win_get_cursor(win)[1] - 1
+    local count = math.max(2, math.min(11, math.floor(vim.api.nvim_win_get_height(win) / 2)))
+    for _, range in ipairs(p.ranges) do
+      if cursor < range.start or cursor > range['end'] then
+        wanted[#wanted + 1] = { range['end'], count }
+        rows[tostring(range['end'])] = count
+      end
+    end
+  end
+  local next_signature = tostring(buf) .. ':' .. vim.json.encode(wanted)
+  if signature ~= next_signature then
+    if marked_buffer and vim.api.nvim_buf_is_valid(marked_buffer) then
+      vim.api.nvim_buf_clear_namespace(marked_buffer, M.ns, 0, -1)
+    end
+    for _, item in ipairs(wanted) do
+      local lines = {}
+      for _ = 1, item[2] do lines[#lines + 1] = {{' ', 'Normal'}} end
+      vim.api.nvim_buf_set_extmark(buf, M.ns, item[1], 0, { virt_lines = lines })
+    end
+    signature = next_signature
+    marked_buffer = buf
+  end
+  M.rows = rows
+  return rows
+end
+
+function M.set_plan(p)
+  local buf = vim.api.nvim_get_current_buf()
+  if type(p) ~= 'table' or p.bufferId ~= buf
+      or p.changedtick ~= vim.api.nvim_buf_get_changedtick(buf) then return false end
+  if type(p.ranges) ~= 'table' or #p.ranges > 256 then return false end
+  local last = -1
+  local length = vim.api.nvim_buf_line_count(buf)
+  for _, r in ipairs(p.ranges) do
+    if type(r) ~= 'table' or type(r.start) ~= 'number' or type(r['end']) ~= 'number'
+      or r.start % 1 ~= 0 or r['end'] % 1 ~= 0 or r.start <= last
+      or r['end'] < r.start or r['end'] >= length then return false end
+    last = r['end']
+  end
+  M.plan = p
+  M.refresh()
+  return true
+end
+
+local group = vim.api.nvim_create_augroup('LazyWebImages', { clear = true })
+vim.api.nvim_create_autocmd({ 'CursorMoved', 'CursorMovedI', 'ModeChanged', 'TextChanged',
+  'TextChangedI', 'BufEnter', 'WinEnter', 'WinResized' }, { group = group, callback = function()
+    -- A truthy callback result removes the autocmd. refresh returns a table,
+    -- so do not return its result from this persistent subscription.
+    M.refresh()
+  end })
+_G.lazyweb_images = M
+return true

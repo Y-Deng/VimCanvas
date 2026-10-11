@@ -1,0 +1,87 @@
+LazyWeb 0.2.4 — Local Markdown images
+Date: 2026-10-11
+
+USAGE
+Save the Markdown file, then put images in the same folder or a child folder:
+  ![Description](./images/result.png)
+The default examples/welcome.md now includes examples/images/lazyweb-layers.svg.
+Press G to reach the example near the end. Click the picture or move onto its
+source paragraph to edit the Markdown. Move away to restore the preview.
+Restart the old Demo window; the badge should read DEMO 0.2.4.
+
+IMPLEMENTATION
+- Real Neovim buffer remains the source of truth; no editor simulation.
+- Marked image and reference-image tokens retain resolved paths/alt/title.
+- Reference-definition changes invalidate an image's stable cache identity.
+- The main process derives the document path from Neovim, checks IPC sender,
+  buffer identity and changedtick; renderer-provided base paths are not used.
+- LocalImageLoader restricts paths to the document directory tree, verifies
+  canonical containment, rejects descendant links/junctions, performs bounded
+  reads and returns image data URLs. Format detection does not rely on suffixes.
+- SVG is loaded as an img resource, never inserted as SVG/HTML markup.
+- CSP permits only data: images and continues to block network connections.
+- Image height uses a private extmark namespace with up to 11 extra screen rows.
+  Padding disappears on source entry, Visual/Select, disabled preview, stale
+  edits or ordinary splits. It changes neither source text nor changedtick.
+- Snapshot line layout excludes filler above each line and adds owned padding
+  below it; wrapped text and EOF padding are handled explicitly.
+- Image clicks map press AND release to the source row, not padding rows.
+- Canvas/DOM wait for matching layout on image entry/exit, including short
+  buffers with unchanged viewport bounds. Decoded nodes survive cursor moves;
+  late image responses cannot reattach a node over active source or another file.
+- Main data-URL cache: <=32 entries and <=32 MiB. Detached frontend images are
+  evicted when retained image count exceeds 12 or encoded payload exceeds 32 MiB;
+  currently visible blocks remain displayed. This is not a total decoded-RAM cap.
+
+SUPPORTED / LIMITS
+PNG, JPEG, GIF, WebP, SVG; file <=8 MiB; SVG <=512 KiB; PNG <=32M pixels.
+Standard paragraph images, linked images and reference-style images.
+Up to 8 images per paragraph, 256 image paragraphs per document.
+Prefer one standalone image per paragraph. Tall pictures are scaled to fit.
+Missing/unsupported/corrupt pictures display error placeholders.
+Local native backend only. WSL image file bridging is not implemented.
+Native Linux path logic exists but no Linux machine was tested this turn.
+HTTP(S), UNC/SMB, document-external paths and raw HTML images are not enabled.
+Images nested in lists/tables/quotes, clipboard/drop insertion, full-size zoom
+and watching external image-file changes are not implemented.
+
+CURRENT VERIFICATION
+PASS npm run build
+PASS npm run check (7/7: native Neovim 0.12.6, LazyVim 16.0.1, 32/32 plugins)
+PASS scripts/image-smoke.cjs
+  Image tokens, reference edits, Unicode/space/encoded paths, data URL byte
+  equality, cache reuse, format headers, missing/corrupt/oversize files,
+  traversal, network URLs, UNC and unsaved-buffer rejection.
+  SKIP live symlink/junction fixture: this environment denies creating links.
+PASS scripts/image-protocol-smoke.cjs (real embedded Neovim)
+  Virtual height, following-line coordinates, no source/tick/modified changes,
+  source entry/exit, Insert/Escape, Visual, toggle, stale plans, EOF, splits,
+  wrapped Markdown image line and persistent autocmd subscriptions.
+PASS scripts/image-protocol-smoke.cjs --lazyvim
+  Same protocol checks against the actual installed LazyVim; real Snacks Zen
+  image padding and higher-popup suppression/restoration also pass. Test uses
+  deterministic line-number/status settings and does not verify GUI pixels.
+PASS scripts/renderer-state-smoke.cjs (production renderer with test doubles)
+  Existing dirty-row/flush/CJK/cache/flicker regressions plus image height,
+  source-coordinate mouse mapping, short-buffer frame synchronization,
+  deferred image completion, node reuse, Save As path rebasing, placeholders,
+  toggling, and late-response disposal across buffer changes.
+PASS scripts/protocol-smoke.cjs (existing real Neovim regression)
+PASS scripts/inline-smoke.cjs, preview-smoke.cjs, render-cache-smoke.cjs
+PASS JS syntax checks and git diff --check
+
+NOT VERIFIED: current Electron/Chromium pixels, actual PNG/SVG browser decoding,
+full desktop LazyVim image interaction, and Linux/WSL execution.
+Attempted scripts/run-electron.cjs scripts/image-gui-smoke.cjs; Electron exited
+with code 1 before loading the test. No fresh image screenshot/report exists.
+Previous 0.2.1 reports do not count as verification for this version.
+
+DESKTOP REGRESSION
+After closing any running Demo window:
+  npm run test:images-gui
+Uses disposable work/lazyweb-images-gui/images.md and copied image fixtures.
+Checks real SVG/PNG decode, click-to-source, Insert/Escape, node reuse, toggle,
+missing-image placeholder, resize bounds, and saves a screenshot/report.
+Existing GUI and LazyVim GUI tests now copy the example images with their fixture.
+
+No new dependencies. No automatic Git commit or GitHub push in this change.

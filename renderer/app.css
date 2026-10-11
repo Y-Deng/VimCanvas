@@ -302,7 +302,35 @@ body {
   white-space: pre-wrap;
   font: 12px/1.35 "Cascadia Mono", Consolas, monospace;
 }
-.inline-block.inline-image img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.inline-block.inline-image {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 6px 10px;
+  gap: 4px;
+  pointer-events: auto;
+  cursor: text;
+}
+.image-description { flex: 0 0 auto; max-height: 38px; overflow: hidden; }
+.image-description:has(> p:empty) { display: none; }
+.image-gallery { display: flex; gap: 10px; min-height: 0; flex: 1; }
+.image-gallery figure {
+  display: flex; flex: 1; flex-direction: column; gap: 4px;
+  min-width: 0; min-height: 0; margin: 0;
+}
+.inline-image img {
+  display: block; flex: 1; width: 100%; min-height: 0;
+  object-fit: contain; object-position: left center;
+}
+.inline-image [hidden] { display: none; }
+.image-gallery figcaption {
+  flex: 0 0 18px; font-size: 11px; line-height: 18px; color: #8b98aa;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.image-message {
+  flex: 1; min-height: 0; padding: 12px; overflow: hidden;
+  display: grid; place-content: center; color: #eed49f;
+  border: 1px dashed #455469; border-radius: 5px; background: #18212d;
+}
 @font-face {
   font-family: "LazyWeb Symbols";
   src: url("./fonts/SymbolsNerdFontMono-Regular.ttf") format("truetype");

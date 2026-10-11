@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
 const output = path.resolve(root, '../../work/lazyvim-qa');
 fs.mkdirSync(output, { recursive: true });
+fs.cpSync(path.join(root, 'examples/images'), path.join(output, 'images'), { recursive: true });
 const fixture = path.join(output, 'qa-welcome.md');
 fs.copyFileSync(path.join(root, 'examples/welcome.md'), fixture);
 fs.writeFileSync(path.join(output, 'completion.lua'), 'local answer = 42\nprint(answer)\n');
@@ -44,7 +45,7 @@ async function run(win) {
     fs.writeFileSync(path.join(output, name + '.png'), (await win.webContents.capturePage()).toPNG());
   };
   const mode = name => dom(`document.querySelector('#mode-status').textContent === '${name}'`, name + ' mode');
-  await evaluate(`window.__qaErrors=[];window.addEventListener('error', e=>window.__qaErrors.push(e.message));window.lazyweb.onBuffer(b=>window.__qaBuffer=b);window.lazyweb.refreshBuffer();`);
+  await evaluate(`window.__qaErrors=[];window.addEventListener('error', e=>window.__qaErrors.push(e.message));window.lazyweb.onBuffer(b=>window.__qaBuffer={...window.__qaBuffer,...b});window.lazyweb.refreshBuffer();`);
   await dom(`window.__qaBuffer?.text?.includes('LazyWeb Demo')`, 'real buffer loaded', 30000);
   await wait(() => lua(`return vim.g.lazyvim_loaded == true or (LazyVim ~= nil and vim.g.mapleader == ' ')`), 'LazyVim core and Space leader loaded');
   await delay(1800);

@@ -1,5 +1,14 @@
+local imageRows = _G.lazyweb_images and _G.lazyweb_images.refresh() or {}
 local window = vim.api.nvim_get_current_win()
 local buffer = vim.api.nvim_win_get_buf(window)
+local known = (...) or {}
+local changedtick = vim.api.nvim_buf_get_changedtick(buffer)
+local text = nil
+-- The caller acknowledges only snapshots actually delivered to the renderer.
+-- Cursor/mode/viewport changes must not copy and serialize the entire buffer.
+if known.bufferId ~= buffer or known.changedtick ~= changedtick then
+  text = table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, true), '\n')
+end
 local cursor = vim.api.nvim_win_get_cursor(window)
 local screen = vim.fn.screenpos(window, cursor[1], cursor[2] + 1)
 local visible = screen.row > 0 and screen.col > 0
@@ -39,23 +48,28 @@ while lnum <= bottom do
   else
     local pos = vim.fn.screenpos(window, lnum, 1)
     if pos.row > 0 then
-      local height = vim.api.nvim_win_text_height(window, {start_row = lnum - 1, end_row = lnum - 1})
+      -- start_vcol excludes filler above this source line. Our own image
+      -- padding is below the line and is added explicitly (also at EOF).
+      local height = vim.api.nvim_win_text_height(window, {start_row = lnum - 1, start_vcol = 0, end_row = lnum - 1})
       if height.fill == 0 then
         layout[#layout + 1] = {line = lnum - 1, row = pos.row - 1,
-          endRow = math.min(screenBottom, pos.row - 1 + height.all)}
+          endRow = math.min(screenBottom, pos.row - 1 + height.all + (imageRows[tostring(lnum - 1)] or 0))}
       end
     end
     lnum = lnum + 1
   end
 end
 return {
-  text = table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, true), '\n'),
+  text = text,
+  bufferId = buffer,
+  changedtick = changedtick,
   filePath = vim.api.nvim_buf_get_name(buffer),
   filetype = vim.bo[buffer].filetype,
   modified = vim.bo[buffer].modified,
   -- One active surface, including Snacks Zen; never draw over plugin popups.
   inlineAllowed = inlineAllowed,
   lineLayout = layout,
+  imageRows = imageRows,
   windowId = window,
   mode = vim.api.nvim_get_mode().mode,
   cursorLine = cursor[1] - 1,

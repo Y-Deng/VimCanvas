@@ -1,8 +1,54 @@
-# LazyWeb GUI Demo 0.2.1
+# LazyWeb GUI Demo 0.2.4
 
 这是一个可运行的垂直切片：**真实 Neovim/LazyVim 负责编辑语义，Electron + Canvas 负责字符网格，浏览器 DOM 把 Markdown/KaTeX/Mermaid 直接渲染到对应源码行上**。
 
 它不是 Monaco/CodeMirror 加 Vim 键位模拟。画面来自 Neovim UI protocol 的 `ext_linegrid`，键盘和鼠标事件会回送给同一个 `nvim --embed` 进程。光标在 Normal、Insert 或 Replace 模式进入富内容块时，该块会隐藏 Web 覆盖层并显示未 conceal 的原始 Markdown；光标移出后恢复行内渲染。
+
+## 0.2.4 本地图片
+
+已加入 Markdown 图片的原位预览。默认 `examples/welcome.md` 末尾有“本地图片”示例：按 `G` 到文末查看，点击图片或移动到图片源码行即可编辑，移出该段落恢复图片。
+
+```markdown
+![实验结果](./images/result.png "可选标题")
+![中文文件名](<./images/实验 结果.png>)
+
+![引用式图片][figure]
+
+[figure]: ./images/result.svg
+```
+
+- 图片按当前 Markdown 文件的位置解析，而非程序安装位置。请先保存文档，并把图片放在文档同目录或子目录；推荐一张图片独占一个段落。
+- 支持 PNG、JPEG、GIF、WebP、SVG；单文件上限 8 MiB，SVG 上限 512 KiB。PNG 另有 3200 万像素上限。文件损坏、丢失或路径不允许时显示错误提示，不显示空白块。
+- Neovim extmark 的虚拟行预留图片高度（最多额外 11 屏幕行），图片等比适配；不插入空行、不改变源码行号、不产生未保存修改。图片很大时会缩小，不提供全尺寸弹窗。
+- 光标进入图片段落即撤去覆盖层与预留高度；按 `i` 编辑链接、`Esc` 返回 Normal。Visual、关闭行内渲染和普通分屏会恢复原生网格。图片点击定位到对应源码行。
+- 已加载的图片复用 DOM，不因每次移动光标重新加载；路径或引用定义改变会重新解析。主进程缓存上限 32 项/32 MiB，前端额外限制离屏图片保留量。外部图片文件的自动监听尚未实现，替换图片后可重新打开文档/重启窗口。
+- 首版支持段落中的标准 Markdown 图片和引用式图片；每段最多 8 张，每文档最多 256 个图片段落。列表/表格/引用内的嵌套图片、原始 HTML 图片、拖放和剪贴板粘贴图片尚未实现。
+- 只支持本机后端的本地图片。网络 URL、UNC/SMB、越出文档目录的路径和子目录中的符号链接/联接均不加载；WSL 后端的图片文件桥接仍待实现。原生 Linux 路径已实现，但本轮未实机验证。
+
+图片经主进程校验后以 data URL 交给 `<img>`，不会把 SVG 当作 HTML 注入。仍保留 sandbox/contextIsolation，CSP 的图片来源仅允许 `data:`，未开放网络连接。浏览器 SVG 图片上下文的限制参见 [MDN](https://developer.mozilla.org/en-US/docs/Web/SVG/Guides/SVG_as_an_image)。
+
+实现与验证范围见 [IMAGE_SUPPORT.txt](IMAGE_SUPPORT.txt)。当前自动化环境的 Electron 在载入应用前退出；图片 GUI 回归脚本已提供，但不能把状态机/协议测试视为桌面显示验证。
+
+## 0.2.3 光标移动闪烁修复
+
+修复了将 UI protocol 的 `win_viewport.botline` 与 Lua `line('w$')` 混为同一范围的错误。真实 Neovim 测试中，同一画面的底边分别返回 25 和 24；旧代码因此在未滚动时也清空整层预览，随后又恢复。
+
+现在两路坐标独立记录；Canvas、光标和富内容在同一动画帧提交。真实滚动时暂存上一完整画面，收到当前版本的布局后一起更新；如果快照迟迟不到，80 ms 后回退到原生网格，避免插件提示卡住界面。编辑时也不再提前清空未变化的内容块。
+
+光标进入某个块时，该块切换为源码仍是预期行为；其他内容块不应跟着闪动。已新增“快照与协议底边不同”“延迟快照”“逐帧节点连续性”回归检查。状态机测试通过，当前自动化环境仍无法启动 Electron，桌面逐帧视觉回归尚未完成。
+
+## 0.2.2 引入的渲染优化
+
+- 内容同步按 `bufferId + changedtick` 判断：纯光标移动、模式切换和滚动只发送元数据；编辑、切换 buffer 或主动刷新才发送全文。
+- Markdown 解析结果按内容版本缓存；可视块使用二分定位。仅移动光标不重复解析整篇文档。
+- 未变化的富内容块复用 DOM，光标进入时脱离页面、离开时复用；最多保留 256 个块节点（当前可见节点优先）。
+- Mermaid 按内容缓存 SVG、合并相同的渲染任务，各图独立完成，不再阻塞整屏公式和文本。过期任务不会把光标所在块重新盖住。
+- Canvas 按脏行重画：同一行左右移动只更新独立光标，上下移动更新新旧光标行；滚动更新受影响的区域。更换主题、缩放等情况仍完整重画。
+- 在 Neovim `flush` 后按浏览器动画帧统一绘制，不显示跨 RPC 通知的半帧。原有中文双宽绘制、源码显隐和禅模式定位规则保留。
+
+本轮已完成缓存、绘制状态机和真实 Neovim 协议测试；自动化环境无法启动 Electron，因此 **0.2.2 的桌面像素级和 LazyVim GUI 全流程回归仍待在正常桌面执行**。用户已确认桌面启动器可以正常打开。耗时数据及验证边界见 [PERFORMANCE_RESULTS.txt](PERFORMANCE_RESULTS.txt)。
+
+保存未写入的内容后关闭旧窗口，再运行 `START_DEMO.cmd`，顶栏应显示 `DEMO 0.2.4`。单实例保护会激活旧窗口；不重启不会替换已加载的渲染代码。
 
 ## 编辑方式
 
@@ -116,7 +162,7 @@ npm start
 - 单窗口行内层按 `screenpos` / `nvim_win_text_height` 定位，软换行不再假定一源码行等于一屏幕行；
 - 普通分屏、插件浮窗、补全弹窗出现时暂时使用原生字符网格；Snacks 禅模式已单独适配。折叠或只有部分可见的块保留源码，尚未实现通用多窗口 Web 合成；
 - Neovim 网格行高固定，较大的 Mermaid/公式会缩放到原源码块占用的行高内；
-- 行内层当前以整个 buffer 节流解析，超大文档后续应改为增量 AST；
+- 光标移动已复用内容缓存，但每次文本编辑仍发送、解析整个 buffer；超大文档连续输入仍需后续增量文本同步和增量 AST；
 - 鼠标拖选和所有稀有 UI protocol 事件还需要补齐；
 - Windows 与 WSL 的剪贴板、路径、文件监听需要产品化适配。
 
@@ -134,13 +180,26 @@ npm run check
 npm run test:protocol
 npm run test:preview
 npm run test:inline
+npm run test:cache
+npm run test:renderer-state
+npm run test:images
+npm run test:images-gui
 npm run test:gui
 npm run test:lazyvim
+npm run test:performance
 ```
 
 `test:gui` 打开独立测试窗口，用真实键盘事件驱动 Electron → IPC → Neovim，再检查缓冲区和界面；只编辑测试副本，不修改示例文件。覆盖进入源码、公式/Mermaid、模式切换、换行与撤销、Visual、命令行、分屏回退、窄窗口软换行、中文文本提交、`:w`、取消关闭、保存退出。输出报告和截图默认在工作区 `work/lazyweb-qa`，可以用 `LAZYWEB_QA_OUTPUT` 指定其他目录。中文提交测试不等同于覆盖所有系统输入法候选窗行为。
 
 `test:gui` 固定使用无插件配置；`test:lazyvim` 使用真实 LazyVim，独立测试 which-key、Snacks 搜索与 Explorer、Lua LSP、Blink、Noice、Lazy 管理器和 Markdown 富渲染。也覆盖禅模式进出、点击公式显示源码、插入/撤销、上层菜单遮挡保护和窄窗口缩放。结果见 `LAZYVIM_COMPATIBILITY.txt` 和 `qa-lazyvim`。所有测试编辑仅限工作区副本。
+
+`test:cache` 验证缓存并运行万行文档的热态微基准（不是 GUI 帧率）。`test:renderer-state` 执行生产渲染代码，以 DOM/Canvas 替身验证脏行、flush、宽字符绘制顺序、缓存生命周期和不同消息间的显示连续性；不能代替真实浏览器像素验证。`test:gui` 新增局部/完整重画的像素一致性断言，以及逐帧检查无关 Mermaid 块始终存在、没有被移除后重新插入。`test:performance` 在独立 Electron 窗口中打开万行测试副本，预热后执行 30 次导航，统计全文传输、解析、DOM 创建及 Canvas 调用；结果默认写入工作区 `work/lazyweb-performance`，其总时长包含固定等待，不能当作输入延迟。
+
+`test:images` 验证加载、路径边界、解析缓存及真实 Neovim 的虚拟行布局。`test:images-gui` 在独立窗口验证 SVG/PNG 实际解码、点击进入源码、模式切换、节点复用、错误提示与缩放；只操作工作区测试副本。报告输出到 `work/lazyweb-images-gui`，请先关闭其他 Demo 窗口以免单实例保护拦截测试。
+
+已安装项目内 LazyVim 时，还可运行 `node scripts/image-protocol-smoke.cjs --lazyvim`：已通过真实 LazyVim/Snacks 禅模式的图片虚拟行和上层弹窗保护测试；这不代替 Electron 画面检查。
+
+`LAZYVIM_COMPATIBILITY.txt` 与现有截图记录的是 0.2.1 的历史验证，不代表 0.2.2 / 0.2.3 / 0.2.4 已重新通过全部 GUI 测试。
 
 若窗口能打开但没有编辑画面，先查看底部状态栏，再在终端运行 `npm run check`。LazyVim 首次启动可能会安装插件，需要等待网络下载完成。
 
@@ -150,6 +209,9 @@ npm run test:lazyvim
 main.cjs                 Electron 主进程、Neovim 生命周期、RPC/IPC
 preload.cjs              最小权限 IPC 桥
 src/renderer.js          ext_linegrid 状态机、Canvas 输入输出、富预览
+src/render-cache.cjs      内容快照合并、块解析缓存、稳定节点 ID 和可视范围检索
+src/image-loader.cjs      有界本地图片加载、路径验证和 data URL 缓存
+runtime/images.lua        图片展示虚拟行、光标/模式联动（不修改源码）
 renderer/index.html      应用外壳
 renderer/app.css         GUI 与 Markdown 样式
 examples/welcome.md      默认可编辑示例

@@ -49,5 +49,12 @@ flowchart LR
 vim.keymap.set("n", "<leader>pv", vim.cmd.Ex)
 ```
 
+## 本地图片
+
+图片放在 Markdown 同目录或子目录中。点击图片或用 `j/k` 进入图片行即可编辑链接，移开光标恢复预览。
+
+![LazyWeb：Markdown、Neovim 与 Web 显示层](./images/lazyweb-layers.svg "本地 SVG 图片 · 点击进入源码")
+
+支持 PNG、JPEG、GIF、WebP、SVG；使用 `![说明](./images/图片.png)` 插入自己的图片。网络图片暂不自动加载。
 
 

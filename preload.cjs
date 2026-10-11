@@ -16,10 +16,13 @@ function subscribe(channel, callback) {
 }
 
 contextBridge.exposeInMainWorld('lazyweb', Object.freeze({
+  testMode: process.env.LAZYWEB_TEST_MODE === '1',
   input: (keys) => ipcRenderer.send('nvim:input', String(keys)),
   resize: (columns, rows) => ipcRenderer.send('nvim:resize', { columns, rows }),
   mouse: (payload) => ipcRenderer.send('nvim:mouse', payload),
   refreshBuffer: () => ipcRenderer.invoke('nvim:refresh-buffer'),
+  loadImage: (payload) => ipcRenderer.invoke('nvim:load-image', payload),
+  setImageLayout: (payload) => ipcRenderer.invoke('nvim:image-layout', payload),
   onRedraw: (callback) => subscribe('nvim:redraw', callback),
   onBuffer: (callback) => subscribe('nvim:buffer', callback),
   onStatus: (callback) => subscribe('nvim:status', callback),
