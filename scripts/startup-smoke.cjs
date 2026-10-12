@@ -36,6 +36,7 @@ async function exerciseRecovery(accept) {
       this.webContents = new EventEmitter();
       this.webContents.send = (channel, payload) => { if (channel === 'nvim:status') statuses.push(payload); };
       this.webContents.setWindowOpenHandler = () => {};
+      this.webContents.setZoomFactor = factor => { this.zoomFactor = factor; };
     }
     isDestroyed() { return false; }
     removeMenu() {}
@@ -81,9 +82,31 @@ async function exerciseRecovery(accept) {
       assert.equal(await client.request('nvim_exec_lua', ['return LazyVim ~= nil', []]), true);
       const config = await client.request('nvim_exec_lua', ["return vim.fn.stdpath('config')", []]);
       assert.equal(path.normalize(config), path.join(root, 'vendor/lazyvim/config/nvim'));
-      // :qa! can close stdio before Neovim replies to the RPC request.
-      client.request('nvim_command', ['qa!']).catch(() => {});
-      await wait(100);
+      assert.equal(win.zoomFactor, 1, 'production window initializes whole-page zoom');
+      const before = await client.request('nvim_buf_get_changedtick', [0]);
+      for (const mode of ['n', 'i']) {
+        if (mode === 'i') {
+          await client.request('nvim_input', ['i']);
+          for (let i = 0; i < 50; i++) {
+            if ((await client.request('nvim_get_mode', [])).mode.startsWith('i')) break;
+            await wait(20);
+          }
+        }
+        assert((await client.request('nvim_get_mode', [])).mode.startsWith(mode));
+        for (const [key, factor] of [['+', 1.1], ['-', 1], ['=', 1.1], ['0', 1]]) {
+          let consumed = false;
+          win.webContents.emit('before-input-event', { preventDefault() { consumed = true; } },
+            { type: 'keyDown', control: true, key });
+          assert(consumed, 'zoom shortcut must not reach the renderer input handler');
+          assert.equal(win.zoomFactor, factor);
+        }
+        assert((await client.request('nvim_get_mode', [])).mode.startsWith(mode), 'zoom changed Neovim mode');
+        assert.equal(await client.request('nvim_buf_get_changedtick', [0]), before, 'zoom edited the buffer');
+      }
+      await client.request('nvim_input', ['<Esc>']);
+      log('PASS production zoom interception with real LazyVim in Normal/Insert; buffer and mode unchanged');
+      // Finally shuts down through the main-process before-quit path, stopping
+      // snapshot timers before closing the pipe (no artificial :qa! race).
       log('PASS production startup: missing system Neovim -> explicit recovery -> real isolated LazyVim');
     } else {
       await wait(100);

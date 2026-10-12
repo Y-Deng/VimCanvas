@@ -27,4 +27,5 @@ contextBridge.exposeInMainWorld('lazyweb', Object.freeze({
   onRedraw: (callback) => subscribe('nvim:redraw', callback),
   onBuffer: (callback) => subscribe('nvim:buffer', callback),
   onStatus: (callback) => subscribe('nvim:status', callback),
+  onZoom: (callback) => subscribe('ui:zoom', callback),
 }));

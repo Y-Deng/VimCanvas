@@ -1,0 +1,36 @@
+LazyWeb 0.3.2 — 界面缩放（2026-10-12）
+
+使用
+保存文档并关闭旧窗口，重新运行 START_DEMO.cmd，确认顶栏为 DEMO 0.3.2。
+Ctrl + + / Ctrl + =：放大；Ctrl + -：缩小；Ctrl + 0：恢复 100%。
+支持小键盘加减，macOS 还支持 Command 组合键（尚未在 macOS 实机验收）。
+步长 10 个百分点，范围 50%–200%，底栏显示比例。新窗口默认 100%。
+同时缩放工具栏、Canvas 网格、光标与 Markdown/LaTeX 富内容，不改变文档。
+不缩放操作系统标题栏，不写宿主 Neovim 配置，不持久化缩放设置。
+
+实现
+src/ui-zoom.cjs 在 Electron before-input-event 阶段拦截快捷键，包括键释放。
+webContents.setZoomFactor 控制整页缩放，通过只读 ui:zoom 通知更新底栏。
+renderer 使用当前 devicePixelRatio 重建 Canvas 像素缓冲；ResizeObserver、
+窗口 resize 和缩放通知同步更新 Neovim 网格。点击坐标始终使用 CSS 像素。
+未重建文档解析缓存或替换不变的富内容节点。
+
+验证边界
+test:zoom：实际缩放模块、50%–200% 边界、Ctrl/Command、小键盘、自动重复、
+按键释放、普通文字/其他 Ctrl 键/AltGr 不被拦截，以及实际 preload 订阅桥接。
+test:renderer-state：使用 DOM/Canvas 替身验证生产渲染器的 DPR 重绘、网格尺寸、
+富内容节点保留、鼠标坐标，以及既有 Markdown/LaTeX/图片/光标状态回归。
+test:startup：Windows 真实启动脚本、真实嵌入式 LazyVim 与 Electron 窗口替身；
+验证正常/插入模式下主进程拦截缩放且不改变文本或模式。
+这些结果不等同于真实 Electron 图像或操作系统键盘事件的视觉验收。
+
+test:zoom-gui 已提供真实 Electron 键盘/像素密度/网格/模式测试；使用一次性文档，
+结果与截图写入新的 work/zoom-gui-* 目录。本轮 Electron 启动器退出码为 1，
+未进入测试脚本，也未生成新报告，因此桌面视觉与原生按键测试尚未通过。
+Linux/macOS 没有在本轮实机测试。
+
+人工验收
+1. Normal 模式按 Ctrl+=、Ctrl+-，确认底栏比例、字体与公式/图片同步变化。
+2. 按 i 进入 Insert，再缩放，确认不会插入 +、-、= 或 0，光标仍可编辑。
+3. 在不同倍率点击源码和富内容，确认光标位置与源码显示对应。
+4. 连续放大/缩小至上下界，再 Ctrl+0，确认恢复默认且内容未丢失。

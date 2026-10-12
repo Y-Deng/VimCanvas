@@ -514,13 +514,22 @@ function calculateGridSize() {
   window.lazyweb.resize(columns, rows);
 }
 
-const resizeObserver = new ResizeObserver(() => {
+function updateViewportMetrics() {
+  // Chromium page zoom changes both CSS viewport size and devicePixelRatio.
+  // Reallocate Canvas pixels instead of stretching its old bitmap; all mouse,
+  // cursor and rich-preview coordinates continue to use the same CSS grid.
   state.dpr = window.devicePixelRatio || 1;
   calculateGridSize();
   invalidateGrid();
   queueFrame();
-});
+}
+const resizeObserver = new ResizeObserver(updateViewportMetrics);
 resizeObserver.observe(canvasShell);
+window.addEventListener('resize', updateViewportMetrics);
+window.lazyweb.onZoom(({ percent }) => {
+  document.querySelector('#zoom-status').textContent = `${percent}%`;
+  updateViewportMetrics();
+});
 document.fonts.load('14px "LazyWeb Symbols"').then(() => {
   calculateGridSize(); invalidateGrid(); queueFrame();
 });

@@ -8,6 +8,7 @@ const { attach } = require('neovim');
 const { toIpcValue } = require('./src/rpc-values.cjs');
 const { resolveBackend, isolatedLaunchEnv, backendStartError } = require('./src/backend-launch.cjs');
 const { LocalImageLoader } = require('./src/image-loader.cjs');
+const { installUiZoom } = require('./src/ui-zoom.cjs');
 const imageLoader = new LocalImageLoader();
 
 const APP_ROOT = __dirname;
@@ -360,6 +361,7 @@ function createWindow() {
   });
 
   windowRef.removeMenu();
+  installUiZoom(windowRef.webContents);
   windowRef.loadFile(path.join(APP_ROOT, 'renderer', 'index.html'));
   windowRef.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   windowRef.webContents.on('will-navigate', (event) => event.preventDefault());

@@ -1,8 +1,17 @@
-# LazyWeb GUI Demo 0.3.1
+# LazyWeb GUI Demo 0.3.2
 
 这是一个可运行的垂直切片：**真实 Neovim/LazyVim 负责编辑语义，Electron + Canvas 负责字符网格，浏览器 DOM 把 Markdown 或 LaTeX 公式/图片直接渲染到对应源码行上**。
 
 它不是 Monaco/CodeMirror 加 Vim 键位模拟。画面来自 Neovim UI protocol 的 `ext_linegrid`，键盘和鼠标事件会回送给同一个 `nvim --embed` 进程。光标在 Normal、Insert 或 Replace 模式进入富内容块时，该块会隐藏 Web 覆盖层并显示未 conceal 的原始源码；光标移出后恢复行内渲染。
+
+## 0.3.2 界面缩放
+
+- `Ctrl + +` 或 `Ctrl + =` 放大，`Ctrl + -` 缩小，`Ctrl + 0` 恢复 100%；支持数字小键盘的加/减。macOS 同时支持 `Command` 组合键。
+- 每次调整 10 个百分点，范围 50%–200%，底栏显示当前比例。缩放整个应用内容（工具栏、编辑网格、光标、公式及图片），不改变文档内容或宿主 Neovim 配置，也不缩放系统标题栏。
+- Normal/Insert 模式均可用；这些组合键保留给 GUI，不发送给 Neovim。普通 `+`、`-` 输入不受影响，其他 Neovim `Ctrl` 键位保持原样。
+- 当前仅在本窗口会话内保留比例；重新启动默认 100%。缩放后会按浏览器像素密度重绘 Canvas 并重新计算网格，不是拉伸旧截图。
+
+验证命令：`npm run test:zoom`、`npm run test:renderer-state`、`npm run test:startup`。实机 GUI 验证入口：`npm run test:zoom-gui`。本环境 Electron 在加载测试程序前退出，桌面画面仍须实机验证，详见 [UI_ZOOM.txt](UI_ZOOM.txt)。
 
 ## 0.3.1 隔离启动与启动恢复
 
@@ -70,7 +79,7 @@
 
 本轮已完成缓存、绘制状态机和真实 Neovim 协议测试；自动化环境无法启动 Electron，因此 **0.2.2 的桌面像素级和 LazyVim GUI 全流程回归仍待在正常桌面执行**。用户已确认桌面启动器可以正常打开。耗时数据及验证边界见 [PERFORMANCE_RESULTS.txt](PERFORMANCE_RESULTS.txt)。
 
-保存未写入的内容后关闭旧窗口，再运行 `START_DEMO.cmd`，顶栏应显示 `DEMO 0.3.1`。单实例保护会激活旧窗口；不重启不会替换已加载的渲染代码。
+保存未写入的内容后关闭旧窗口，再运行 `START_DEMO.cmd`，顶栏应显示 `DEMO 0.3.2`。单实例保护会激活旧窗口；不重启不会替换已加载的渲染代码。
 
 ## 编辑方式
 
@@ -209,7 +218,7 @@ npm start
 
 ## 版本备份与恢复
 
-`v0.3.1` 为加入隔离启动和启动恢复的开发者 Alpha 备份快照。它不是安装包或通过完整 GUI 验收的稳定版；历史标签和备份保留。备份不自动保证 GitHub 同步，具体提交、校验值与上传结果以项目旁的 `lazyweb-v0.3.1-backup.txt` 为准。
+`v0.3.2` 为加入整页缩放的开发者 Alpha 备份快照，`v0.3.1` 保留添加缩放前的隔离启动版本。它不是安装包或通过完整 GUI 验收的稳定版；历史标签和备份保留。备份不自动保证 GitHub 同步，具体提交、校验值与上传结果以项目旁的 `lazyweb-v0.3.2-backup.txt` 为准。
 
 源码仓库保留 `config/lazyvim` 配置快照和插件锁文件；运行环境仍使用 `vendor/lazyvim/config/nvim`。`vendor`、`node_modules`、缓存和编译产物不纳入 Git。新机器恢复步骤见 [BACKUP_RESTORE.txt](BACKUP_RESTORE.txt)，已有配置不会被恢复脚本覆盖。修改运行配置后，请同步配置快照并执行 `node scripts/restore-lazyvim-config.cjs --check`，再提交备份。
 

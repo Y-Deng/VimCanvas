@@ -52,9 +52,9 @@ async function run() {
   canvas.getBoundingClientRect=()=>({top:0,left:0});
   const callbacks={};let refreshes=0;const frames=[];const diagramJobs=[];
   const timers=new Map();let timerId=0;
-  const windowEvents={}, mouseEvents=[];
-  const window={devicePixelRatio:1,addEventListener(name,fn){windowEvents[name]=fn;},lazyweb:{testMode:true,resize(){},input(){},mouse(event){mouseEvents.push(event);},
-    refreshBuffer(){refreshes++;},onBuffer(fn){callbacks.buffer=fn;},onRedraw(fn){callbacks.redraw=fn;},onStatus(){}}};
+  const windowEvents={}, mouseEvents=[], resizeRequests=[];
+  const window={devicePixelRatio:1,addEventListener(name,fn){windowEvents[name]=fn;},lazyweb:{testMode:true,resize(...size){resizeRequests.push(size);},input(){},mouse(event){mouseEvents.push(event);},
+    refreshBuffer(){refreshes++;},onBuffer(fn){callbacks.buffer=fn;},onRedraw(fn){callbacks.redraw=fn;},onStatus(){},onZoom(fn){callbacks.zoom=fn;}}};
   const sandbox={document,window,performance,marked,markedKatex,katex:require('katex'),createPreviewRegistry,version:'test',
     DOMPurify:{sanitize:x=>x},mermaid:{initialize(){},render(){return new Promise(resolve=>diagramJobs.push(resolve));}},
     InlineDocumentCache,BufferSnapshotStore,...inline,
@@ -287,6 +287,27 @@ async function run() {
   assert(!title.isConnected&&subtitle.isConnected);
   assert(overlay.children.some(e=>e.innerHTML==='<h2>已编辑标题</h2>'));
   console.log('PASS heading DOM levels, virtual height, cursor source reveal/restore, click mapping and incremental edits');
+  const retainedNodes=[...overlay.children];
+  hook.resetMetrics();
+  window.devicePixelRatio=1.5;
+  canvas.clientWidth=shell.clientWidth=600;canvas.clientHeight=shell.clientHeight=380;
+  callbacks.zoom({percent:150});windowEvents.resize();await tick();
+  assert.equal(document.querySelector('#zoom-status').textContent,'150%');
+  assert.equal(canvas.width,900);assert.equal(canvas.height,570);
+  assert.deepEqual(resizeRequests.at(-1),[66,20]);
+  assert.equal(hook.metrics().parses,0);
+  assert(retainedNodes.every(e=>e.isConnected),'zoom retains rich content until new grid layout arrives');
+  // clientX/clientY are already CSS pixels under browser zoom. Do not divide
+  // them by the zoom factor a second time before sending a Neovim grid click.
+  shell.listeners.mousedown({preventDefault(){},target:{closest:()=>null},clientX:45,clientY:76,button:0});
+  windowEvents.mouseup({target:shell,clientX:45,clientY:76,button:0});
+  assert(mouseEvents.slice(-2).every(e=>e.row===4 && e.column===5));
+  window.devicePixelRatio=1;
+  canvas.clientWidth=shell.clientWidth=900;canvas.clientHeight=shell.clientHeight=570;
+  callbacks.zoom({percent:100});windowEvents.resize();await tick();
+  assert.deepEqual(resizeRequests.at(-1),[100,30]);
+  assert.equal(document.querySelector('#zoom-status').textContent,'100%');
+  console.log('PASS zoom DPR, Canvas pixel allocation, grid resize, preview retention and CSS mouse coordinates');
   console.log('NOTE test doubles validate commands/state only; real-browser pixel equality remains a separate GUI test.');
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});

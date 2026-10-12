@@ -177,7 +177,7 @@ body {
 .statusbar {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: clamp(6px, 1.25vw, 18px);
   min-width: 0;
   padding: 0 10px;
   border-top: 1px solid var(--border);
@@ -186,11 +186,17 @@ body {
   font-family: "Cascadia Mono", Consolas, monospace;
   font-size: 11px;
 }
+.statusbar span { flex-shrink: 0; white-space: nowrap; }
 .statusbar span:first-child { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #connection-status[data-level="ready"] { color: var(--accent); }
 #connection-status[data-level="error"] { color: var(--danger); }
 #mode-status { color: var(--accent-2); text-transform: uppercase; }
 #cursor-status { color: #eed49f; }
+#zoom-status { color: var(--accent); }
+@media (max-width: 600px) {
+  #grid-status, #source-status { display: none; }
+  .topbar { gap: 8px; }
+}
 
 .inline-preview {
   position: absolute;
