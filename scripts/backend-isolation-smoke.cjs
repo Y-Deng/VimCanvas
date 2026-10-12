@@ -34,7 +34,7 @@ write(path.join(host, 'state/do-not-change.txt'), 'host state must stay untouche
 write(path.join(host, 'rplugin.vim'), 'let g:host_plugin = 1\n');
 const initFile = path.join(project, 'vendor/lazyvim/config/nvim/init.lua');
 const inherited = {
-  ...process.env, LAZYWEB_BACKEND: 'native', LAZYWEB_PROFILE: '', LAZYWEB_NVIM: '',
+  ...process.env, VIMCANVAS_BACKEND: 'native', VIMCANVAS_PROFILE: '', VIMCANVAS_NVIM: '',
   NVIM_APPNAME: 'host-app', NVIM: 'parent-rpc', NVIM_LISTEN_ADDRESS: 'parent-listener',
   NVIM_LOG_FILE: path.join(host, 'host.log'), NVIM_RPLUGIN_MANIFEST: path.join(host, 'rplugin.vim'),
   XDG_CONFIG_HOME: path.join(host, 'config'), XDG_DATA_HOME: path.join(host, 'data'),
@@ -59,6 +59,10 @@ assert.equal(selected.command, bundled);
 assert.equal(selected.profile.name, 'lazyvim');
 assert.deepEqual(selected.profile.args, ['-u', initFile]);
 assert.deepEqual(inherited, parentBefore, 'parent environment was mutated');
+const legacyAlias = resolveBackend({ ...process.env, LAZYWEB_PROFILE: 'clean', LAZYWEB_BACKEND: 'native',
+  LAZYWEB_NVIM: 'legacy-explicit-nvim' }, { root: fixture });
+assert.equal(legacyAlias.profile.name, 'clean');
+assert.equal(legacyAlias.command, 'legacy-explicit-nvim');
 const mixed = backendProfile({ ...inherited, VimRuntime: 'host', xdg_CONFIG_dirs: 'host' }, 'native', options);
 assert.equal(mixed.env.VimRuntime, undefined);
 assert.equal(mixed.env.xdg_CONFIG_dirs, undefined);
@@ -67,25 +71,25 @@ assert.equal(selected.profile.env.NVIM_LISTEN_ADDRESS, undefined);
 assert.equal(selected.profile.env.LUA_PATH_5_1, undefined);
 assert.equal(selected.profile.env.NVIM_LOG_FILE, undefined);
 assert.equal(selected.profile.env.NVIM_RPLUGIN_MANIFEST, undefined);
-const custom = resolveBackend({ ...inherited, LAZYWEB_NVIM: 'explicit-custom-nvim' }, options);
+const custom = resolveBackend({ ...inherited, VIMCANVAS_NVIM: 'explicit-custom-nvim' }, options);
 assert.equal(custom.command, 'explicit-custom-nvim');
 assert.equal(custom.profile.name, 'lazyvim');
-const user = resolveBackend({ ...inherited, LAZYWEB_PROFILE: 'user' }, options);
+const user = resolveBackend({ ...inherited, VIMCANVAS_PROFILE: 'user' }, options);
 assert.equal(user.command, process.platform === 'win32' ? 'nvim.exe' : 'nvim');
 assert.equal(user.profile.env.VIMINIT, inherited.VIMINIT);
 assert.equal(user.profile.env.XDG_CONFIG_HOME, inherited.XDG_CONFIG_HOME);
 assert.deepEqual(user.profile.args, []);
-assert.equal(backendProfile({ ...inherited, LAZYWEB_PROFILE: 'clean' }, 'native', { root: fixture }).name, 'clean');
-assert.throws(() => resolveBackend({ ...inherited, LAZYWEB_BACKEND: 'wsl' }, options), /LAZYWEB_PROFILE=user/);
-const wsl = resolveBackend({ ...inherited, LAZYWEB_BACKEND: 'wsl', LAZYWEB_PROFILE: 'user', LAZYWEB_WSL_DISTRO: 'Ubuntu' }, options);
+assert.equal(backendProfile({ ...inherited, VIMCANVAS_PROFILE: 'clean' }, 'native', { root: fixture }).name, 'clean');
+assert.throws(() => resolveBackend({ ...inherited, VIMCANVAS_BACKEND: 'wsl' }, options), /VIMCANVAS_PROFILE=user/);
+const wsl = resolveBackend({ ...inherited, VIMCANVAS_BACKEND: 'wsl', VIMCANVAS_PROFILE: 'user', VIMCANVAS_WSL_DISTRO: 'Ubuntu' }, options);
 assert.deepEqual(wsl.prefixArgs, ['-d', 'Ubuntu', '--exec', 'nvim']);
-assert.throws(() => resolveBackend({ ...inherited, LAZYWEB_PROFILE: 'typo' }, options), /Unknown LAZYWEB_PROFILE/);
-assert.throws(() => resolveBackend({ ...inherited, LAZYWEB_BACKEND: 'typo' }, options), /Unknown LAZYWEB_BACKEND/);
+assert.throws(() => resolveBackend({ ...inherited, VIMCANVAS_PROFILE: 'typo' }, options), /Unknown VIMCANVAS_PROFILE/);
+assert.throws(() => resolveBackend({ ...inherited, VIMCANVAS_BACKEND: 'typo' }, options), /Unknown VIMCANVAS_BACKEND/);
 console.log('PASS selection: fail closed, explicit user/WSL/custom modes, parent env unchanged');
 
 const brokenCheck = spawnSync(process.execPath, [path.join(root, 'scripts/check-demo.cjs')], {
-  env: { ...process.env, LAZYWEB_BACKEND: 'native', LAZYWEB_PROFILE: 'clean',
-    LAZYWEB_NVIM: path.join(fixture, 'missing-nvim') },
+  env: { ...process.env, VIMCANVAS_BACKEND: 'native', VIMCANVAS_PROFILE: 'clean',
+    VIMCANVAS_NVIM: path.join(fixture, 'missing-nvim') },
   cwd: root, encoding: 'utf8', windowsHide: true, timeout: 15000,
 });
 assert.ifError(brokenCheck.error);
@@ -96,10 +100,10 @@ console.log('PASS diagnostics: a broken explicit executable fails without fallba
 
 // The real executable is used only with our synthetic config, then later with
 // the production LazyVim profile by the existing protocol tests.
-const executable = resolveBackend({ ...process.env, LAZYWEB_BACKEND: 'native', LAZYWEB_PROFILE: 'clean' }).command;
+const executable = resolveBackend({ ...process.env, VIMCANVAS_BACKEND: 'native', VIMCANVAS_PROFILE: 'clean' }).command;
 const before = tree(host);
 function probe(name, base) {
-  const spec = resolveBackend({ ...base, LAZYWEB_NVIM: executable }, options);
+  const spec = resolveBackend({ ...base, VIMCANVAS_NVIM: executable }, options);
   const report = path.join(fixture, `${name}.json`);
   const lua = `local result = { config = vim.fn.stdpath('config'), data = vim.fn.stdpath('data'),
     cache = vim.fn.stdpath('cache'), state = vim.fn.stdpath('state'), log = vim.fn.stdpath('log'),
@@ -107,9 +111,9 @@ function probe(name, base) {
     rtp = vim.opt.runtimepath:get(), packpath = vim.opt.packpath:get(),
     isolated = vim.g.isolated_init == true, host = vim.g.host_init == true,
     injected = vim.g.host_env == 1 or vim.g.host_sysinit == 1 or vim.g.host_plugin == 1 }
-    vim.fn.writefile({vim.json.encode(result)}, vim.env.LAZYWEB_ISOLATION_REPORT)`;
+    vim.fn.writefile({vim.json.encode(result)}, vim.env.VIMCANVAS_ISOLATION_REPORT)`;
   const result = spawnSync(spec.command, [...spec.profile.args, '--headless', '-n', '+lua ' + lua, '+qa!'], {
-    env: { ...spec.profile.env, LAZYWEB_ISOLATION_REPORT: report }, cwd: fixture,
+    env: { ...spec.profile.env, VIMCANVAS_ISOLATION_REPORT: report }, cwd: fixture,
     windowsHide: true, encoding: 'utf8', timeout: 15000,
   });
   assert.ifError(result.error);
@@ -118,7 +122,7 @@ function probe(name, base) {
   return JSON.parse(fs.readFileSync(report, 'utf8'));
 }
 for (const name of ['lazyvim', 'clean']) {
-  const result = probe(name, { ...inherited, LAZYWEB_PROFILE: name });
+  const result = probe(name, { ...inherited, VIMCANVAS_PROFILE: name });
   assert.equal(result.isolated, name === 'lazyvim');
   assert.equal(result.host, false);
   assert.equal(result.injected, false);
@@ -130,7 +134,7 @@ for (const name of ['lazyvim', 'clean']) {
   assert.deepEqual(tree(host), before, 'host configuration/state changed during isolated startup');
   console.log(`PASS real Neovim: ${name} config/data/cache/state and runtime/plugin paths are isolated`);
 }
-const userBase = { ...inherited, LAZYWEB_PROFILE: 'user', NVIM_APPNAME: 'nvim' };
+const userBase = { ...inherited, VIMCANVAS_PROFILE: 'user', NVIM_APPNAME: 'nvim' };
 for (const key of ['VIM', 'VIMRUNTIME', 'VIMINIT', 'EXINIT', 'MYVIMRC', 'LUA_PATH', 'LUA_CPATH', 'LUA_INIT', 'LUA_PATH_5_1']) delete userBase[key];
 const result = probe('user', userBase);
 assert.equal(result.host, true, 'explicit user mode did not load the stand-in host init');

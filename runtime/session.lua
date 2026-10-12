@@ -1,10 +1,10 @@
 local channel = ...
 local state = { attached = {}, history = {}, protocol = 1 }
-_G.lazyweb_session = state
-local function notify(payload) vim.rpcnotify(channel, 'lazyweb:change', payload) end
+_G.vimcanvas_session = state
+local function notify(payload) vim.rpcnotify(channel, 'vimcanvas:change', payload) end
 local function ordinary(b) return vim.api.nvim_buf_is_valid(b) and vim.api.nvim_buf_is_loaded(b) and vim.bo[b].buftype == '' end
 local function metadata(b)
-  return { type = 'meta', bufferId = b, filePath = vim.b[b].lazyweb_recovery_path or vim.api.nvim_buf_get_name(b),
+  return { type = 'meta', bufferId = b, filePath = vim.b[b].vimcanvas_recovery_path or vim.api.nvim_buf_get_name(b),
     filetype = vim.bo[b].filetype, modified = vim.bo[b].modified,
     fileformat = vim.bo[b].fileformat, fileencoding = vim.bo[b].fileencoding,
     endofline = vim.bo[b].endofline, bomb = vim.bo[b].bomb,
@@ -51,21 +51,21 @@ function state.capture()
     if ordinary(b) then notify(metadata(b)) end
   end
 end
-local group = vim.api.nvim_create_augroup('LazyWebSession', { clear = true })
+local group = vim.api.nvim_create_augroup('VimCanvasSession', { clear = true })
 vim.api.nvim_create_autocmd('ModeChanged', { group = group, callback = function()
   -- Snippet expansion can change Insert -> Select using queued feedkeys while
   -- plugin floats are closing. Complete the native UI frame before publishing
   -- the new mode; otherwise a partial redraw can leave the GUI on INSERT.
   vim.schedule(function()
     vim.cmd.redraw()
-    vim.rpcnotify(channel, 'lazyweb:state-changed', {})
+    vim.rpcnotify(channel, 'vimcanvas:state-changed', {})
   end)
 end })
 vim.api.nvim_create_autocmd({ 'BufEnter', 'BufReadPost', 'BufNewFile' }, { group = group, callback = function(args) attach(args.buf) end })
 vim.api.nvim_create_autocmd({ 'BufWritePost', 'BufFilePost', 'FileType', 'BufModifiedSet' }, {
   group = group, callback = function(args)
     if args.event == 'BufFilePost' and vim.api.nvim_buf_get_name(args.buf) ~= '' then
-      vim.b[args.buf].lazyweb_recovery_path = nil
+      vim.b[args.buf].vimcanvas_recovery_path = nil
     end
     if ordinary(args.buf) then attach(args.buf); notify(metadata(args.buf)) end
   end,
@@ -79,12 +79,12 @@ vim.opt.mouse = 'a'
 vim.g.clipboard = {
   name = 'VimCanvas system clipboard', cache_enabled = 0,
   copy = {
-    ['+'] = function(lines, regtype) vim.rpcnotify(channel, 'lazyweb:clipboard', lines, regtype) end,
-    ['*'] = function(lines, regtype) vim.rpcnotify(channel, 'lazyweb:clipboard', lines, regtype) end,
+    ['+'] = function(lines, regtype) vim.rpcnotify(channel, 'vimcanvas:clipboard', lines, regtype) end,
+    ['*'] = function(lines, regtype) vim.rpcnotify(channel, 'vimcanvas:clipboard', lines, regtype) end,
   },
   paste = {
-    ['+'] = function() return vim.rpcrequest(channel, 'lazyweb:clipboard-read') end,
-    ['*'] = function() return vim.rpcrequest(channel, 'lazyweb:clipboard-read') end,
+    ['+'] = function() return vim.rpcrequest(channel, 'vimcanvas:clipboard-read') end,
+    ['*'] = function() return vim.rpcrequest(channel, 'vimcanvas:clipboard-read') end,
   },
 }
 state.capture()

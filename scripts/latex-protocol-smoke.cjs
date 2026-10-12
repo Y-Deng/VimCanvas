@@ -13,8 +13,8 @@ const log=s=>process.stdout.write(s+'\n');
 const fail=e=>{process.stderr.write((e.stack||e)+'\n');process.exitCode=1;};
 async function run(){
   const lazy=process.argv.includes('--lazyvim');
-  const profile=lazy?backendProfile({...process.env,LAZYWEB_PROFILE:'lazyvim'}):null;
-  const binary=process.env.LAZYWEB_NVIM||(process.platform==='win32'?path.join(root,'vendor/nvim/nvim-win64/bin/nvim.exe'):'nvim');
+  const profile=lazy?backendProfile({...process.env,VIMCANVAS_PROFILE:'lazyvim'}):null;
+  const binary=process.env.VIMCANVAS_NVIM||(process.platform==='win32'?path.join(root,'vendor/nvim/nvim-win64/bin/nvim.exe'):'nvim');
   const proc=spawn(binary,[...(profile?profile.args:['--clean']),'--embed','-n'],{
     cwd:root,stdio:['pipe','pipe','pipe'],windowsHide:true,...(profile?{env:profile.env}:{})});
   proc.on('error',fail);
@@ -26,7 +26,7 @@ async function run(){
   const redraw=async()=>{await client.request('nvim_command',['redraw!']);await delay(60);};
   const planFor=s=>({bufferId:s.bufferId,changedtick:s.changedtick,enabled:true,ranges:provider.parse(s).blocks
     .filter(b=>b.extraRows>0).map(b=>({start:b.start,end:b.end,extraRows:b.extraRows}))});
-  const set=p=>lua('return _G.lazyweb_preview.set_plan(...)',[p]);
+  const set=p=>lua('return _G.vimcanvas_preview.set_plan(...)',[p]);
   try{
     await client.request('nvim_ui_attach',[100,40,{rgb:true,ext_linegrid:true}]);await delay(lazy?2000:100);
     if(lazy){assert(await lua("return LazyVim ~= nil and vim.g.mapleader == ' '"));await lua('Snacks.notifier.hide()');}

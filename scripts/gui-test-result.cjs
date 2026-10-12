@@ -1,8 +1,8 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
-const destination = process.env.LAZYWEB_GUI_RESULT;
-const result = { runId: process.env.LAZYWEB_GUI_RUN_ID, script: process.env.LAZYWEB_GUI_SCRIPT,
+const destination = process.env.VIMCANVAS_GUI_RESULT;
+const result = { runId: process.env.VIMCANVAS_GUI_RUN_ID, script: process.env.VIMCANVAS_GUI_SCRIPT,
   version: require('../package.json').version, started: new Date().toISOString(), passed: false };
 function write() {
   if (!destination) return;

@@ -57,9 +57,9 @@ diagnostics 为 [{line: 0-based, message: '...'}]；失败内容不返回预览�
 
 持久配置：修改注册处 { enabled: false }，再重新构建/启动。
 运行时（开发者调试接口，仅当前窗口生效）：
-  window.lazywebPreview.list()
-  window.lazywebPreview.setEnabled('latex', false)
-  window.lazywebPreview.setEnabled('latex', true)
+  window.vimcanvasPreview.list()
+  window.vimcanvasPreview.setEnabled('latex', false)
+  window.vimcanvasPreview.setEnabled('latex', true)
 顶栏“行内渲染”开关仍控制所有格式。
 启停会撤掉相应覆盖层和虚拟行，不更改文件内容。
 
@@ -109,6 +109,6 @@ Electron GUI 启动本轮在应用载入前退出（Windows 进程返回 -214748
 没有产生本轮 GUI 成功报告或截图；不能把协议测试当成可视渲染验收。
 可在正常桌面执行 npm run test:latex-gui；脚本独立建立临时文档和配置，
 检查实际 DOM、公式裁切、图片解码、鼠标点击、编辑撤销、提供器启停并截图。
-输出位置：项目外的 work/lazyweb-latex-gui/report.txt、preview.png 或 failure.png。
+输出位置：项目外的 work/vimcanvas-latex-gui/report.txt、preview.png 或 failure.png。
 
 本轮未新增 npm 依赖、未改动用户全局配置、未编译整篇 PDF。

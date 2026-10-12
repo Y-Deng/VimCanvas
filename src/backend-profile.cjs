@@ -1,15 +1,17 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const { compatibleEnvironment } = require('./brand-compat.cjs');
 const root = path.resolve(__dirname, '..');
 
 function backendProfile(base = process.env, backend = 'native', options = {}) {
+  base = compatibleEnvironment(base);
   const projectRoot = options.root || root;
   const platform = options.platform || process.platform;
-  const name = base.LAZYWEB_PROFILE || 'lazyvim';
-  if (!['lazyvim', 'user', 'clean'].includes(name)) throw new Error('Unknown LAZYWEB_PROFILE: ' + name);
+  const name = base.VIMCANVAS_PROFILE || 'lazyvim';
+  if (!['lazyvim', 'user', 'clean'].includes(name)) throw new Error('Unknown VIMCANVAS_PROFILE: ' + name);
   if (backend === 'wsl' && name !== 'user') {
-    throw new Error('WSL 后端尚不提供项目隔离环境。若要使用 WSL 中的用户配置，请显式设置 LAZYWEB_PROFILE=user。');
+    throw new Error('WSL 后端尚不提供项目隔离环境。若要使用 WSL 中的用户配置，请显式设置 VIMCANVAS_PROFILE=user。');
   }
   // Keep the existing LazyVim directory so installed plugins need no migration.
   // The clean troubleshooting profile gets its own state and cache as well.

@@ -44,9 +44,9 @@ Windows 恢复（在仓库根目录，用 PowerShell 执行）
 隔离启动（从 v0.3.1 纳入标签与备份）
 默认必须存在项目内 Neovim 和 vendor/lazyvim/config/nvim/init.lua；缺失时不会加载宿主配置。
 诊断与验证：npm run check、npm run test:isolation、npm run test:startup。
-手动使用系统程序/配置：START_SYSTEM_NVIM.cmd，或设置 LAZYWEB_PROFILE=user。
-WSL 同样必须显式选择 LAZYWEB_PROFILE=user，当前没有 WSL 隔离运行时。
-LAZYWEB_NVIM 仅指定程序，默认配置仍然隔离；系统模式启用后可能按宿主配置更新其插件。
+手动使用系统程序/配置：START_SYSTEM_NVIM.cmd，或设置 VIMCANVAS_PROFILE=user。
+WSL 同样必须显式选择 VIMCANVAS_PROFILE=user，当前没有 WSL 隔离运行时。
+VIMCANVAS_NVIM 仅指定程序，默认配置仍然隔离；系统模式启用后可能按宿主配置更新其插件。
 
 后续更新配置
 如果修改了 vendor/lazyvim/config/nvim，需同步 config/lazyvim（不要复制 .git），
@@ -56,18 +56,18 @@ Git 提交不会自动包含 vendor 下的修改。
 Git 备份
 main 为开发分支，v0.3.2 标记当前备份版本；历史标签保持不变。
 本地备份在项目旁的 outputs 目录，不提交到 Git 仓库中：
-  lazyweb-v0.3.2.bundle       完整本地 Git 历史、main 与标签
-  lazyweb-v0.3.2-source.zip   v0.3.2 的源码/配置快照（不含 .git 历史）
-  lazyweb-v0.3.2-backup.txt   提交号、SHA-256、验证与远程同步状态
+  lazyweb-v0.3.2.bundle       完整本地 Git 历史、main 与标签（历史文件名）
+  lazyweb-v0.3.2-source.zip   v0.3.2 的源码/配置快照（历史文件名）
+  lazyweb-v0.3.2-backup.txt   提交号、SHA-256、验证与远程同步状态（历史文件名）
 原有备份保持不变。可恢复备份不等于可直接运行的安装包。
 
 Git bundle 可用 git clone <bundle文件路径> <新的空目录> 恢复本地源码和标签。
 恢复示例（在包含 bundle 的目录中）：
   git bundle verify .\lazyweb-v0.3.2.bundle
-  git clone .\lazyweb-v0.3.2.bundle .\lazyweb-restored
-  git -C .\lazyweb-restored switch -c restore-v0.3.2 v0.3.2
+  git clone .\lazyweb-v0.3.2.bundle .\vimcanvas-restored
+  git -C .\vimcanvas-restored switch -c restore-v0.3.2 v0.3.2
 bundle 克隆后的 origin 指向本地 bundle；如需连接 GitHub，执行：
-  git -C .\lazyweb-restored remote set-url origin https://github.com/Y-Deng/Vim_GUI.git
+  git -C .\vimcanvas-restored remote set-url origin https://github.com/Y-Deng/VimCanvas.git
 
 仅当确认远程仓库仍为 PRIVATE 时，执行普通推送（不使用 force）：
   git push --atomic -u origin main v0.3.1 v0.3.2

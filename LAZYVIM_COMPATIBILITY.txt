@@ -73,8 +73,8 @@ GUI 回归不等于完整的系统输入法候选窗、全部终端程序或所�
 Space：快捷键提示；Space f f：搜索文件；Space e：文件树；:Lazy：插件列表。
 补全：Ctrl+Space 触发，Ctrl+n/Ctrl+p 选择，Ctrl+y 接受；参数被选中时直接输入替换。
 
-LAZYWEB_PROFILE=clean 使用无插件配置；user 使用个人配置；lazyvim 使用本项目配置。
-PowerShell 示例：$env:LAZYWEB_PROFILE = "lazyvim"; npm start
+VIMCANVAS_PROFILE=clean 使用无插件配置；user 使用个人配置；lazyvim 使用本项目配置。
+PowerShell 示例：$env:VIMCANVAS_PROFILE = "lazyvim"; npm start
 命令行维护：npm run lazyvim -- --headless "+Lazy! restore" +qa
 不要无差别升级后仍把本报告视为新版本测试证据。
 

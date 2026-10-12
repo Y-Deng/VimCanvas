@@ -11,9 +11,9 @@ fs.cpSync(path.join(root, 'examples/images'), path.join(output, 'images'), { rec
 const fixture = path.join(output, 'qa-welcome.md');
 fs.copyFileSync(path.join(root, 'examples/welcome.md'), fixture);
 fs.writeFileSync(path.join(output, 'completion.lua'), 'local answer = 42\nprint(answer)\n');
-process.env.LAZYWEB_PROFILE = 'lazyvim';
-process.env.LAZYWEB_TEST_MODE = '1';
-process.env.LAZYWEB_START_FILE = fixture;
+process.env.VIMCANVAS_PROFILE = 'lazyvim';
+process.env.VIMCANVAS_TEST_MODE = '1';
+process.env.VIMCANVAS_START_FILE = fixture;
 app.setPath('userData', guiResult.freshProfile(output));
 const lines = [];
 let failed = false;
@@ -47,7 +47,7 @@ async function run(win) {
     fs.writeFileSync(path.join(output, name + '.png'), (await win.webContents.capturePage()).toPNG());
   };
   const mode = name => dom(`document.querySelector('#mode-status').textContent === '${name}'`, name + ' mode');
-  await evaluate(`window.__qaErrors=[];window.addEventListener('error', e=>window.__qaErrors.push(e.message));window.lazyweb.onBuffer(()=>window.__qaBuffer=window.__lazywebTest.buffer());window.lazyweb.refreshBuffer();`);
+  await evaluate(`window.__qaErrors=[];window.addEventListener('error', e=>window.__qaErrors.push(e.message));window.vimcanvas.onBuffer(()=>window.__qaBuffer=window.__vimcanvasTest.buffer());window.vimcanvas.refreshBuffer();`);
   await dom(`window.__qaBuffer?.text?.includes('VimCanvas Demo')`, 'real buffer loaded', 30000);
   await wait(() => lua(`return vim.g.lazyvim_loaded == true or (LazyVim ~= nil and vim.g.mapleader == ' ')`), 'LazyVim core and Space leader loaded');
   await delay(1800);
@@ -75,7 +75,7 @@ async function run(win) {
     formulaPoint = await evaluate(`(() => {
       const formula=document.querySelector('.inline-paragraph .katex');
       if (!formula || !window.__qaBuffer.inlineAllowed || window.__qaBuffer.windowId!==${zenWindow}) return null;
-      const p=window.__lazywebTest.presentation();
+      const p=window.__vimcanvasTest.presentation();
       if(p.layoutPending || p.redrawIncomplete || p.framePending || p.inlinePending) return null;
       const r=formula.closest('.inline-block').getBoundingClientRect();
       return {x:Math.round(r.left+12),y:Math.round(r.top+r.height/2)};
@@ -168,7 +168,7 @@ async function run(win) {
 app.on('browser-window-created', (_event, win) => {
   win.webContents.once('did-finish-load', () => run(win).catch(async error => {
     failed = true; done = true; log('FAIL ' + error.stack);
-    try { log('RENDERER ' + JSON.stringify(await win.webContents.executeJavaScript('({ bufferMode: window.__lazywebTest.buffer()?.mode, ...window.__lazywebTest.presentation() })'))); } catch {}
+    try { log('RENDERER ' + JSON.stringify(await win.webContents.executeJavaScript('({ bufferMode: window.__vimcanvasTest.buffer()?.mode, ...window.__vimcanvasTest.presentation() })'))); } catch {}
     try { fs.writeFileSync(path.join(output, 'failure.png'), (await win.webContents.capturePage()).toPNG()); } catch {}
     try {
       const nvim = require('../main.cjs').getNvimForTest();

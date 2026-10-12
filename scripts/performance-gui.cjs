@@ -7,14 +7,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
-const output = path.resolve(process.env.LAZYWEB_QA_OUTPUT || path.join(root, '../../work/lazyweb-performance'));
+const output = path.resolve(process.env.VIMCANVAS_QA_OUTPUT || path.join(root, '../../work/vimcanvas-performance'));
 fs.mkdirSync(output, { recursive: true });
 const example = fs.readFileSync(path.join(root, 'examples/welcome.md'), 'utf8').replaceAll('\r\n', '\n').trimEnd() + '\n\n';
 const fixture = path.join(output, 'navigation.md');
-fs.writeFileSync(fixture, example.repeat(Number(process.env.LAZYWEB_BENCH_COPIES || 200)));
-process.env.LAZYWEB_PROFILE = 'clean';
-process.env.LAZYWEB_START_FILE = fixture;
-process.env.LAZYWEB_TEST_MODE = '1';
+fs.writeFileSync(fixture, example.repeat(Number(process.env.VIMCANVAS_BENCH_COPIES || 200)));
+process.env.VIMCANVAS_PROFILE = 'clean';
+process.env.VIMCANVAS_START_FILE = fixture;
+process.env.VIMCANVAS_TEST_MODE = '1';
 app.setPath('userData', guiResult.freshProfile(output));
 let done = false;
 let targetLine = null;
@@ -34,8 +34,8 @@ async function run(win) {
     window.__perf = { textPayloads: 0, textBytes: 0, snapshots: 0, glyphCalls: 0, backgroundCalls: 0, addedBlocks: 0, errors: [] };
     window.addEventListener('error', e => window.__perf.errors.push(e.message));
     window.addEventListener('unhandledrejection', e => window.__perf.errors.push(String(e.reason)));
-    window.lazyweb.onBuffer(b => {
-      window.__perfBuffer = window.__lazywebTest.buffer();
+    window.vimcanvas.onBuffer(b => {
+      window.__perfBuffer = window.__vimcanvasTest.buffer();
       window.__perf.snapshots++;
       if (typeof b.text === 'string') { window.__perf.textPayloads++; window.__perf.textBytes += new TextEncoder().encode(b.text).length; }
     });
@@ -48,7 +48,7 @@ async function run(win) {
         if (node.nodeType === 1 && node.classList.contains('inline-block')) window.__perf.addedBlocks++;
       }
     }).observe(document.querySelector('#inline-preview'), { childList: true });
-    window.lazyweb.refreshBuffer();
+    window.vimcanvas.refreshBuffer();
   `);
   await wait(`window.__perfBuffer?.text && document.querySelector('.inline-mermaid svg text')`);
   const nvim = require('../main.cjs').getNvimForTest();
@@ -58,7 +58,7 @@ async function run(win) {
     await nvim.request('nvim_win_set_cursor', [0, [line, 0]]);
     // An IPC callback is not a completed animation frame. Inactive Chromium
     // windows may throttle rAF, so 100 ms after receipt is not a paint barrier.
-    await wait(`(() => { const p = window.__lazywebTest.presentation();
+    await wait(`(() => { const p = window.__vimcanvasTest.presentation();
       return p.sourceCursorLine === ${line - 1} && p.bufferCursorLine === ${line - 1}
         && !p.layoutPending && !p.redrawIncomplete && !p.framePending && !p.inlinePending;
     })()`, 8000);
@@ -72,13 +72,13 @@ async function run(win) {
   for (const line of [3, 5, 7, 9, 17, 19]) {
     await moveAndSettle(line);
   }
-  await evaluate(`for (const key of Object.keys(window.__perf)) if (key !== 'errors') window.__perf[key] = 0; window.__lazywebTest?.resetMetrics();`);
+  await evaluate(`for (const key of Object.keys(window.__perf)) if (key !== 'errors') window.__perf[key] = 0; window.__vimcanvasTest?.resetMetrics();`);
   const started = Date.now();
   const moves = Array.from({ length: 30 }, (_, i) => [3, 5, 7, 9, 17, 19][i % 6]);
   for (const line of moves) {
     await moveAndSettle(line);
   }
-  const result = await evaluate(`({ ...window.__perf, renderer: window.__lazywebTest?.metrics(), grid: document.querySelector('#grid-status').textContent })`);
+  const result = await evaluate(`({ ...window.__perf, renderer: window.__vimcanvasTest?.metrics(), grid: document.querySelector('#grid-status').textContent })`);
   assert.deepEqual(result.errors, []);
   assert.equal(result.textPayloads, 0, 'unchanged navigation should not transfer full text');
   if (result.renderer) {
@@ -104,10 +104,10 @@ app.on('browser-window-created', (_event, win) => {
     console.error(error.stack);
     fs.writeFileSync(path.join(output, 'failure.txt'), String(error.stack));
     try {
-      const diagnostic = await win.webContents.executeJavaScript(`({ presentation: window.__lazywebTest?.presentation(),
-        buffer: (() => { const b = window.__lazywebTest?.buffer(); return b && { cursorLine: b.cursorLine,
+      const diagnostic = await win.webContents.executeJavaScript(`({ presentation: window.__vimcanvasTest?.presentation(),
+        buffer: (() => { const b = window.__vimcanvasTest?.buffer(); return b && { cursorLine: b.cursorLine,
           uiRevision: b.uiRevision, viewport: b.viewport, inlineAllowed: b.inlineAllowed }; })(),
-        metrics: window.__lazywebTest?.metrics(), errors: window.__perf?.errors,
+        metrics: window.__vimcanvasTest?.metrics(), errors: window.__perf?.errors,
         overlays: [...document.querySelectorAll('.inline-block')].map(e => ({...e.dataset})) })`);
       fs.writeFileSync(path.join(output, 'failure-state.json'), JSON.stringify({ targetLine, ...diagnostic }, null, 2));
       fs.writeFileSync(path.join(output, 'failure.png'), (await win.webContents.capturePage()).toPNG());

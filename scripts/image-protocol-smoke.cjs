@@ -12,8 +12,8 @@ const fail = error => { process.stderr.write(`${error.stack || error}\n`); proce
 
 async function run() {
   const useLazyVim = process.argv.includes('--lazyvim');
-  const profile = useLazyVim ? backendProfile({...process.env, LAZYWEB_PROFILE:'lazyvim'}) : null;
-  const binary = process.env.LAZYWEB_NVIM || (process.platform === 'win32'
+  const profile = useLazyVim ? backendProfile({...process.env, VIMCANVAS_PROFILE:'lazyvim'}) : null;
+  const binary = process.env.VIMCANVAS_NVIM || (process.platform === 'win32'
     ? path.join(root, 'vendor/nvim/nvim-win64/bin/nvim.exe') : 'nvim');
   const proc = spawn(binary, [...(profile ? profile.args : ['--clean']), '--embed', '-n', path.join(root, 'examples/welcome.md')], {
     cwd: root, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, ...(profile ? {env:profile.env} : {}) });
@@ -38,7 +38,7 @@ async function run() {
       vim.bo.modified=false; vim.api.nvim_win_set_cursor(0,{1,0}); vim.cmd('redraw!')`);
     const before = await snapshot();
     const plan = {bufferId:before.bufferId,changedtick:before.changedtick,enabled:true,ranges:[{start:2,end:2}]};
-    assert.equal(await lua('return _G.lazyweb_images.set_plan(...)', [plan]), true);
+    assert.equal(await lua('return _G.vimcanvas_images.set_plan(...)', [plan]), true);
     await client.request('nvim_command', ['redraw!']); await delay(70);
     const rendered = await snapshot();
     assert.equal(rendered.imageRows['2'], 11);
@@ -49,7 +49,7 @@ async function run() {
     assert.equal(image.endRow - image.row, 12);
     assert.equal(following.row, image.endRow, JSON.stringify(rendered.lineLayout));
     log('PASS real Neovim virtual image height, following-row mapping, unchanged text/tick/modified');
-    await lua('vim.api.nvim_win_set_cursor(0,{3,0}); _G.lazyweb_images.refresh(); vim.cmd("redraw!")');
+    await lua('vim.api.nvim_win_set_cursor(0,{3,0}); _G.vimcanvas_images.refresh(); vim.cmd("redraw!")');
     await delay(50);
     const editing = await snapshot();
     assert.equal(Object.keys(editing.imageRows).length, 0);
@@ -61,16 +61,16 @@ async function run() {
     await client.request('nvim_input', ['v']); await delay(50);
     assert.equal(Object.keys((await snapshot()).imageRows).length, 0);
     await client.request('nvim_input', ['<Esc>']); await delay(50);
-    await lua('return _G.lazyweb_images.set_plan(...)', [{...plan,enabled:false}]);
+    await lua('return _G.vimcanvas_images.set_plan(...)', [{...plan,enabled:false}]);
     assert.equal(Object.keys((await snapshot()).imageRows).length, 0);
-    await lua('return _G.lazyweb_images.set_plan(...)', [plan]);
+    await lua('return _G.vimcanvas_images.set_plan(...)', [plan]);
     await lua('vim.api.nvim_buf_set_lines(0,0,1,true,{"changed"})');
     assert.equal(Object.keys((await snapshot()).imageRows).length, 0);
-    assert.equal(await lua('return _G.lazyweb_images.set_plan(...)', [plan]), false);
+    assert.equal(await lua('return _G.vimcanvas_images.set_plan(...)', [plan]), false);
     log('PASS source reveal, Insert/Escape, Visual selection, toggle off and stale-edit plan removal');
     const current = await snapshot();
     const eofPlan = {...plan,changedtick:current.changedtick,ranges:[{start:6,end:6}]};
-    assert.equal(await lua('return _G.lazyweb_images.set_plan(...)', [eofPlan]), true);
+    assert.equal(await lua('return _G.vimcanvas_images.set_plan(...)', [eofPlan]), true);
     await client.request('nvim_command',['redraw!']); await delay(40);
     const eof = await snapshot();
     const last = eof.lineLayout.find(x=>x.line===6);
@@ -84,14 +84,14 @@ async function run() {
       vim.api.nvim_buf_set_lines(0,0,-1,true,{'Heading','','![image](' .. string.rep('a', 140) .. '.png)','','After'})
       vim.api.nvim_win_set_cursor(0,{1,0})`);
     const wrapBefore = await snapshot();
-    await lua('return _G.lazyweb_images.set_plan(...)', [{...plan,changedtick:wrapBefore.changedtick}]);
+    await lua('return _G.vimcanvas_images.set_plan(...)', [{...plan,changedtick:wrapBefore.changedtick}]);
     await client.request('nvim_command',['redraw!']); await delay(40);
     const wrapped = await snapshot();
     const wrappedImage = wrapped.lineLayout.find(x=>x.line===2);
     assert.equal(wrappedImage.endRow-wrappedImage.row,13);
     assert.equal(wrapped.lineLayout.find(x=>x.line===3).row,wrappedImage.endRow);
     log('PASS wrapped image Markdown uses actual text height plus virtual rows');
-    assert.equal(await lua("return #vim.api.nvim_get_autocmds({group='LazyWebImages'})"),8);
+    assert.equal(await lua("return #vim.api.nvim_get_autocmds({group='VimCanvasImages'})"),8);
     log('PASS all image autocmd subscriptions survive repeated cursor/mode changes');
     if (useLazyVim) {
       await lua('Snacks.zen(); Snacks.notifier.hide()'); await delay(250);

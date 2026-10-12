@@ -8,7 +8,7 @@
   --accent: #8bd5ca;
   --accent-2: #c6a0f6;
   --danger: #ed8796;
-  --editor-font-family: "Cascadia Mono", "JetBrains Mono", Consolas, "LazyWeb Symbols", "Microsoft YaHei UI", monospace;
+  --editor-font-family: "Cascadia Mono", "JetBrains Mono", Consolas, "VimCanvas Symbols", "Microsoft YaHei UI", monospace;
   --editor-font-size: 14px;
   --editor-line-height: 19px;
   --preview-font-family: "Segoe UI", system-ui, sans-serif;
@@ -491,7 +491,7 @@ body {
   .settings-button { padding-inline: 8px; min-width: auto; }
 }
 @font-face {
-  font-family: "LazyWeb Symbols";
+  font-family: "VimCanvas Symbols";
   src: url("./fonts/SymbolsNerdFontMono-Regular.ttf") format("truetype");
   font-weight: 100 900;
   font-display: swap;

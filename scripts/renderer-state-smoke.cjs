@@ -60,7 +60,7 @@ async function createRendererHarness({ realTimers = false } = {}) {
   const timers=new Map();let timerId=0;
   const windowEvents={}, mouseEvents=[], resizeRequests=[];
   const stored=new Map();
-  const window={devicePixelRatio:1,localStorage:{getItem:key=>stored.get(key)??null,setItem:(key,value)=>stored.set(key,value)},addEventListener(name,fn){windowEvents[name]=fn;},lazyweb:{testMode:true,resize(...size){resizeRequests.push(size);},input(){},mouse(event){mouseEvents.push(event);},
+  const window={devicePixelRatio:1,localStorage:{getItem:key=>stored.get(key)??null,setItem:(key,value)=>stored.set(key,value)},addEventListener(name,fn){windowEvents[name]=fn;},vimcanvas:{testMode:true,resize(...size){resizeRequests.push(size);},input(){},mouse(event){mouseEvents.push(event);},
     refreshBuffer(){refreshes++;},onBuffer(fn){callbacks.buffer=fn;},onRedraw(fn){callbacks.redraw=fn;},onStatus(fn){callbacks.status=fn;},onZoom(fn){callbacks.zoom=fn;}}};
   let testRegistry;
   const sandbox={document,window,performance,marked,markedKatex,katex:require('katex'),
@@ -74,7 +74,7 @@ async function createRendererHarness({ realTimers = false } = {}) {
   vm.runInNewContext(source.slice(source.indexOf('marked.use(')),sandbox,{filename:'renderer.js'});
   const tick=async()=>{await Promise.resolve();await Promise.resolve();while(frames.length)frames.shift()();};
   const redraw=events=>callbacks.redraw(events);
-  const hook=window.__lazywebTest;
+  const hook=window.__vimcanvasTest;
   await tick();
   return { document, window, canvas, shell, rowCommands, callbacks, diagramJobs,
     timers, windowEvents, mouseEvents, resizeRequests, testRegistry, tick, redraw, hook,
@@ -213,8 +213,8 @@ async function run() {
   callbacks.buffer({...snapshot,bufferId:2,text:'',lineLayout:[]});await tick();assert.equal(overlay.children.length,0);
   console.log('PASS metadata snapshot retention, stable DOM identity, edits, late Mermaid completion, float/Zen geometry and buffer switch');
   const imageJobs=[], plans=[];
-  window.lazyweb.loadImage=p=>new Promise(resolve=>imageJobs.push({p,resolve}));
-  window.lazyweb.setImageLayout=p=>{plans.push(p);return Promise.resolve(true);};
+  window.vimcanvas.loadImage=p=>new Promise(resolve=>imageJobs.push({p,resolve}));
+  window.vimcanvas.setImageLayout=p=>{plans.push(p);return Promise.resolve(true);};
   const imageBuffer={...snapshot,bufferId:3,filePath:'C:/notes/note.md',changedtick:1,cursorLine:0,
     text:'# Image\n\n![description](./a.svg)\n\nEnd',
     lineLayout:[{line:0,row:0,endRow:1},{line:1,row:1,endRow:2},{line:2,row:2,endRow:14},{line:3,row:14,endRow:15},{line:4,row:15,endRow:16}],
@@ -290,11 +290,11 @@ async function run() {
   assert(latexInline.isConnected,'unchanged formula DOM survives editing another block');
   assert(!latexDisplay.isConnected,'invalid formula reveals source rather than hiding it');
   assert.match(document.querySelector('#preview-status').textContent,/1 处保留源码/);
-  window.lazywebPreview.setEnabled('latex',false);await tick();
+  window.vimcanvasPreview.setEnabled('latex',false);await tick();
   callbacks.buffer({...latexBuffer,changedtick:2,text:undefined,previewRows:{}});await tick();
   assert.equal(overlay.children.length,0);assert.equal(plans.at(-1).ranges.length,0);
-  assert(window.lazywebPreview.list().some(p=>p.id==='markdown'&&p.enabled));
-  window.lazywebPreview.setEnabled('latex',true);await tick();
+  assert(window.vimcanvasPreview.list().some(p=>p.id==='markdown'&&p.enabled));
+  window.vimcanvasPreview.setEnabled('latex',true);await tick();
   callbacks.buffer({...latexBuffer,changedtick:2,text:undefined,previewRows:{'2':2}});await tick();
   assert.equal(overlay.children.length,1);
   console.log('PASS LaTeX real KaTeX HTML, generic layout, mouse source anchor, Insert/Escape, invalid-edit fallback, stable DOM/cache and provider disable/re-enable');

@@ -53,8 +53,8 @@ async function run() {
     close() { this.emit('closed'); }
   }
   const event = () => ({ sender: win.webContents, senderFrame: win.webContents.mainFrame });
-  browser.lazyweb.setPreviewLayout = p => ipc.handlers.get('nvim:preview-layout')(event(), p);
-  browser.lazyweb.refreshBuffer = () => { if (win) return ipc.handlers.get('nvim:refresh-buffer')(event()); };
+  browser.vimcanvas.setPreviewLayout = p => ipc.handlers.get('nvim:preview-layout')(event(), p);
+  browser.vimcanvas.refreshBuffer = () => { if (win) return ipc.handlers.get('nvim:refresh-buffer')(event()); };
   const context = vm.createContext({
     require: name => name === 'electron' ? { app, BrowserWindow: Window, ipcMain: ipc,
       dialog: { async showMessageBox(_win, options) { dialogs.push(options); return { response: 1 }; } } }
@@ -62,8 +62,8 @@ async function run() {
         const child = spawn(command, ['--headless', ...args], options); children.push(child); return child;
       } } : realRequire(name),
     module: { exports: {} }, __dirname: root, console, setTimeout, clearTimeout, setInterval, clearInterval,
-    process: { env: { ...process.env, LAZYWEB_PROFILE: 'clean', LAZYWEB_BACKEND: 'native',
-      LAZYWEB_NVIM: '', LAZYWEB_NVIM_ARGS_JSON: '', LAZYWEB_START_FILE: fixture },
+    process: { env: { ...process.env, VIMCANVAS_PROFILE: 'clean', VIMCANVAS_BACKEND: 'native',
+      VIMCANVAS_NVIM: '', VIMCANVAS_NVIM_ARGS_JSON: '', VIMCANVAS_START_FILE: fixture },
       argv: [process.execPath, main], platform: process.platform },
   });
   const until = async (predicate, label) => {

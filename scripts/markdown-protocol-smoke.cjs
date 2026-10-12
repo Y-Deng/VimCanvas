@@ -25,7 +25,7 @@ async function run() {
   fs.mkdirSync(scratch, { recursive: true });
   const folder = fs.mkdtempSync(path.join(scratch, 'markdown-new-'));
   const filename = path.join(folder, 'result.md');
-  const spec = resolveBackend({ ...process.env, LAZYWEB_PROFILE: 'lazyvim', LAZYWEB_BACKEND: 'native' });
+  const spec = resolveBackend({ ...process.env, VIMCANVAS_PROFILE: 'lazyvim', VIMCANVAS_BACKEND: 'native' });
   const proc = spawn(spec.command, [...spec.prefixArgs, ...spec.profile.args, '--headless', '--embed', '-n'], {
     cwd: folder, env: spec.profile.env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
   });
@@ -93,7 +93,7 @@ async function run() {
     assert.equal(shouldRenderInlineBlock(math, view.cursorLine), true);
     const plan = { bufferId: view.bufferId, changedtick: view.changedtick, enabled: true,
       ranges: [{ start: math.start, end: math.end, extraRows: 3 }] };
-    assert(await lua('return lazyweb_preview.set_plan(...)', [plan]));
+    assert(await lua('return vimcanvas_preview.set_plan(...)', [plan]));
     view = await snapshot();
     assert.equal(view.previewRows[String(math.end)], 3, 'same window policy for virtual rows');
     log('PASS cursor source reveal/restore and virtual preview rows alongside Explorer');

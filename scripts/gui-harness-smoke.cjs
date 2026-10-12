@@ -12,7 +12,7 @@ const receipt = path.join(output, 'receipt.json');
 const source = path.join(__dirname, 'gui-test-result.cjs');
 const realRequire = createRequire(source);
 const processStub = new EventEmitter();
-processStub.env = { LAZYWEB_GUI_RESULT: receipt, LAZYWEB_GUI_RUN_ID: 'test', LAZYWEB_GUI_SCRIPT: 'test' };
+processStub.env = { VIMCANVAS_GUI_RESULT: receipt, VIMCANVAS_GUI_RUN_ID: 'test', VIMCANVAS_GUI_SCRIPT: 'test' };
 const exits = [], dialog = {};
 const context = { module: { exports: {} }, process: processStub, console: { error() {} },
   require: name => name === 'electron' ? { dialog, app: { exit: code => exits.push(code) } } : realRequire(name) };

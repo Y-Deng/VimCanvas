@@ -1,5 +1,5 @@
 export function installDesktopUi({ focusInput, resetBackend, refreshImages }) {
-  const api = window.lazyweb;
+  const api = window.vimcanvas;
   const home = document.querySelector('#home-dialog');
   const message = document.querySelector('#desktop-message');
   const recents = document.querySelector('#recent-items');

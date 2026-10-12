@@ -26,9 +26,9 @@ for (const file of manifest.files) {
 }
 const scratch = fs.mkdtempSync(path.join(root, 'work/release-test-'));
 const options = prepareRuntime(resources, scratch);
-const spec = resolveBackend({ ...process.env, LAZYWEB_PROFILE: 'lazyvim', LAZYWEB_BACKEND: 'native', LAZYWEB_NVIM: '' }, options);
+const spec = resolveBackend({ ...process.env, VIMCANVAS_PROFILE: 'lazyvim', VIMCANVAS_BACKEND: 'native', VIMCANVAS_NVIM: '' }, options);
 // Release flag disables implicit lazy downloads. The suite runs without user config.
-const result = spawnSync(spec.command, ['--headless', ...spec.profile.args, '--cmd', 'let g:lazyweb_release = 1',
+const result = spawnSync(spec.command, ['--headless', ...spec.profile.args, '--cmd', 'let g:vimcanvas_release = 1',
   '-n', '+lua assert(LazyVim); assert(vim.fn.stdpath("config"):find("release%-test%-")); assert(require("lazy.core.config").options.install.missing == false); print("PACKAGED_RUNTIME_OK")', '+qa!'],
   { env: { ...spec.profile.env, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'protocol.allow', GIT_CONFIG_VALUE_0: 'never' },
     cwd: scratch, encoding: 'utf8', timeout: 30000, windowsHide: true });

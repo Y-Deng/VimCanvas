@@ -24,7 +24,7 @@ for (const script of scripts) {
   console.log('Running ' + script);
   const receiptPath = path.join(receipts, script + '.json');
   const launch = launchOptions([path.join(root, 'scripts', script + '.cjs')], {
-    LAZYWEB_TEST_MODE: '1', LAZYWEB_GUI_RESULT: receiptPath, LAZYWEB_GUI_RUN_ID: runId, LAZYWEB_GUI_SCRIPT: script,
+    VIMCANVAS_TEST_MODE: '1', VIMCANVAS_GUI_RESULT: receiptPath, VIMCANVAS_GUI_RUN_ID: runId, VIMCANVAS_GUI_SCRIPT: script,
   });
   const run = spawnSync(launch.command, launch.args,
     { ...launch.options, stdio: 'pipe', encoding: 'utf8', timeout: 180000, windowsHide: true });

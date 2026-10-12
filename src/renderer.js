@@ -131,19 +131,28 @@ let mousePressed = null;
 let mouseFrame = null;
 let mouseLatest = null;
 let committedComposition = '';
-const savedPreview = (() => { try { return JSON.parse(window.localStorage.getItem('lazyweb.preview.v1') || '{}'); } catch { return {}; } })();
+const PREVIEW_STORAGE_KEY = 'vimcanvas.preview.v1';
+const LEGACY_PREVIEW_STORAGE_KEY = 'lazyweb.preview.v1';
+const savedPreview = (() => {
+  try {
+    const current = window.localStorage.getItem(PREVIEW_STORAGE_KEY);
+    const saved = current ?? window.localStorage.getItem(LEGACY_PREVIEW_STORAGE_KEY);
+    if (saved && current === null) window.localStorage.setItem(PREVIEW_STORAGE_KEY, saved);
+    return JSON.parse(saved || '{}');
+  } catch { return {}; }
+})();
 state.inlineEnabled = savedPreview.enabled !== false;
 for (const id of ['markdown', 'latex']) {
   if (previewRegistry.list().some(provider => provider.id === id)) previewRegistry.setEnabled(id, savedPreview[id] !== false);
 }
 function persistPreview() {
   const value = Object.fromEntries(previewRegistry.list().map(provider => [provider.id, provider.enabled]));
-  try { window.localStorage.setItem('lazyweb.preview.v1', JSON.stringify({ ...value, enabled: state.inlineEnabled })); } catch {}
+  try { window.localStorage.setItem(PREVIEW_STORAGE_KEY, JSON.stringify({ ...value, enabled: state.inlineEnabled })); } catch {}
 }
 
 function editorFontStack() {
   return fontFamilyStack(displaySettings.editorFontFamily, [
-    'Cascadia Mono', 'JetBrains Mono', 'Consolas', 'LazyWeb Symbols',
+    'Cascadia Mono', 'JetBrains Mono', 'Consolas', 'VimCanvas Symbols',
     'Microsoft YaHei UI', 'Noto Sans Mono CJK SC', 'monospace',
   ]);
 }
@@ -151,7 +160,7 @@ function editorFontStack() {
 function syncDisplayCssVariables(settings) {
   const root = document.documentElement.style;
   root.setProperty('--editor-font-family', fontFamilyStack(settings.editorFontFamily, [
-    'Cascadia Mono', 'JetBrains Mono', 'Consolas', 'LazyWeb Symbols',
+    'Cascadia Mono', 'JetBrains Mono', 'Consolas', 'VimCanvas Symbols',
     'Microsoft YaHei UI', 'Noto Sans Mono CJK SC', 'monospace',
   ]));
   root.setProperty('--editor-font-size', `${settings.editorFontSize}px`);
@@ -199,7 +208,7 @@ syncDisplayCssVariables(displaySettings);
 
 function syncPreviewPlan() {
   const buffer = state.buffer;
-  const setLayout = window.lazyweb.setPreviewLayout || window.lazyweb.setImageLayout;
+  const setLayout = window.vimcanvas.setPreviewLayout || window.vimcanvas.setImageLayout;
   if (!buffer || !setLayout) return;
   const provider = previewRegistry.resolve(buffer);
   const contentKey = JSON.stringify([buffer.bufferId, buffer.changedtick, buffer.filePath, buffer.filetype,
@@ -432,7 +441,7 @@ function drawGrid() {
     invalidateGrid();
   }
 
-  const started = window.lazyweb.testMode ? performance.now() : 0;
+  const started = window.vimcanvas.testMode ? performance.now() : 0;
   context.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
   context.textBaseline = 'top';
   const rows = state.fullPaint ? Array.from({ length: state.rows }, (_, i) => i)
@@ -502,7 +511,7 @@ function drawGrid() {
   state.fullPaint = false;
   metrics.paintFrames++;
   metrics.paintedRows += rows.length;
-  if (window.lazyweb.testMode) metrics.paintMs += performance.now() - started;
+  if (window.vimcanvas.testMode) metrics.paintMs += performance.now() - started;
   const cursorCell = state.grid[state.cursor.row]?.[state.cursor.column];
   const continuationCell = state.grid[state.cursor.row]?.[state.cursor.column + 1];
   const cursorColumns = cursorCell?.text && continuationCell?.text === '' ? 2 : 1;
@@ -612,7 +621,7 @@ function calculateGridSize() {
   state.cellWidth = Math.max(7, Math.ceil(context.measureText('M').width));
   const columns = Math.max(20, Math.floor(canvasShell.clientWidth / state.cellWidth));
   const rows = Math.max(5, Math.floor(canvasShell.clientHeight / state.cellHeight));
-  window.lazyweb.resize(columns, rows);
+  window.vimcanvas.resize(columns, rows);
 }
 
 function updateViewportMetrics() {
@@ -627,11 +636,11 @@ function updateViewportMetrics() {
 const resizeObserver = new ResizeObserver(updateViewportMetrics);
 resizeObserver.observe(canvasShell);
 window.addEventListener('resize', updateViewportMetrics);
-window.lazyweb.onZoom(({ percent }) => {
+window.vimcanvas.onZoom(({ percent }) => {
   document.querySelector('#zoom-status').textContent = `${percent}%`;
   updateViewportMetrics();
 });
-document.fonts.load('14px "LazyWeb Symbols"').then(() => {
+document.fonts.load('14px "VimCanvas Symbols"').then(() => {
   calculateGridSize(); invalidateGrid(); queueFrame();
 });
 
@@ -664,20 +673,20 @@ function handleKeydown(event) {
   if (keyName) {
     event.preventDefault();
     const prefix = modifierPrefix(event);
-    window.lazyweb.input(`<${prefix ? `${prefix}-` : ''}${keyName}>`);
+    window.vimcanvas.input(`<${prefix ? `${prefix}-` : ''}${keyName}>`);
     return;
   }
 
   if ((event.ctrlKey || event.altKey || event.metaKey) && event.key.length === 1) {
     event.preventDefault();
     const prefix = modifierPrefix(event);
-    window.lazyweb.input(`<${prefix}-${event.key.toLowerCase()}>`);
+    window.vimcanvas.input(`<${prefix}-${event.key.toLowerCase()}>`);
     return;
   }
 
   if (!acceptsBrowserText() && event.key.length === 1) {
     event.preventDefault();
-    window.lazyweb.input(encodeLiteralText(event.key));
+    window.vimcanvas.input(encodeLiteralText(event.key));
   }
 }
 
@@ -686,7 +695,7 @@ imeInput.addEventListener('compositionstart', () => { state.composing = true; })
 imeInput.addEventListener('compositionend', (event) => {
   state.composing = false;
   committedComposition = event.data || '';
-  if (event.data) window.lazyweb.input(encodeLiteralText(event.data));
+  if (event.data) window.vimcanvas.input(encodeLiteralText(event.data));
   imeInput.value = '';
 });
 imeInput.addEventListener('input', event => {
@@ -694,7 +703,7 @@ imeInput.addEventListener('input', event => {
   if (committedComposition && event.inputType === 'insertFromComposition' && event.data === committedComposition) {
     committedComposition = ''; imeInput.value = ''; return;
   }
-  if (imeInput.value) window.lazyweb.input(encodeLiteralText(imeInput.value));
+  if (imeInput.value) window.vimcanvas.input(encodeLiteralText(imeInput.value));
   imeInput.value = '';
 });
 
@@ -724,7 +733,7 @@ canvasShell.addEventListener('mousedown', (event) => {
   const column = previewMousePosition?.column ?? Math.floor((event.clientX - bounds.left) / state.cellWidth);
   const buttons = ['left', 'middle', 'right'];
   mousePressed = buttons[event.button] || 'left';
-  window.lazyweb.mouse({
+  window.vimcanvas.mouse({
     grid: 0,
     button: buttons[event.button] || 'left',
     action: 'press',
@@ -739,7 +748,7 @@ window.addEventListener('mouseup', (event) => {
   if (!mousePressed && !position && !canvasShell.contains(event.target)) return;
   mousePressed = null; mouseLatest = null;
   const bounds = canvas.getBoundingClientRect();
-  window.lazyweb.mouse({
+  window.vimcanvas.mouse({
     grid: 0,
     button: ['left', 'middle', 'right'][event.button] || 'left',
     action: 'release',
@@ -757,7 +766,7 @@ window.addEventListener('mousemove', event => {
     if (!mousePressed || !mouseLatest) return;
     const bounds = canvas.getBoundingClientRect();
     previewMousePosition = null;
-    window.lazyweb.mouse({ button: mousePressed, action: 'drag', modifier: '', grid: 0,
+    window.vimcanvas.mouse({ button: mousePressed, action: 'drag', modifier: '', grid: 0,
       row: Math.max(0, Math.min(state.rows - 1, Math.floor((mouseLatest.y - bounds.top) / state.cellHeight))),
       column: Math.max(0, Math.min(state.columns - 1, Math.floor((mouseLatest.x - bounds.left) / state.cellWidth))) });
   });
@@ -769,7 +778,7 @@ canvasShell.addEventListener('wheel', (event) => {
   const row = Math.floor((event.clientY - bounds.top) / state.cellHeight);
   const column = Math.floor((event.clientX - bounds.left) / state.cellWidth);
   for (let index = 0; index < 3; index += 1) {
-    window.lazyweb.mouse({ grid: 0, button: 'wheel', action, modifier: '', row, column });
+    window.vimcanvas.mouse({ grid: 0, button: 'wheel', action, modifier: '', row, column });
   }
 }, { passive: false });
 
@@ -811,7 +820,7 @@ function mermaidSvg(source) {
   if (mermaidPending.has(source)) return mermaidPending.get(source);
   const job = (async () => {
     metrics.mermaidRenders++;
-    const rendered = await mermaid.render(`lazyweb-mermaid-${++mermaidSequence}`, source);
+    const rendered = await mermaid.render(`vimcanvas-mermaid-${++mermaidSequence}`, source);
     const safeSvg = DOMPurify.sanitize(rendered.svg, { USE_PROFILES: { html: true, svg: true, svgFilters: true } });
     mermaidSvgCache.set(source, safeSvg);
     if (mermaidSvgCache.size > 32) mermaidSvgCache.delete(mermaidSvgCache.keys().next().value);
@@ -864,7 +873,7 @@ function loadImageContent(block, entry, buffer) {
     if (picture.state === 'loaded' || picture.state === 'loading' || picture.tick === buffer.changedtick) continue;
     picture.tick = buffer.changedtick;
     picture.state = 'loading';
-    const job = window.lazyweb.loadImage({ bufferId: buffer.bufferId, changedtick: buffer.changedtick, href: picture.href });
+    const job = window.vimcanvas.loadImage({ bufferId: buffer.bufferId, changedtick: buffer.changedtick, href: picture.href });
     job.then(result => {
       if (inlineNodes.get(block.id) !== entry) return;
       if (!result.ok) {
@@ -1020,7 +1029,7 @@ function queueInlineRender() {
   queueFrame();
 }
 
-window.lazyweb.onBuffer((snapshot) => {
+window.vimcanvas.onBuffer((snapshot) => {
   if (snapshot.protocol != null && snapshot.protocol !== 1) {
     state.inlineEnabled = false;
     inlinePreview.replaceChildren();
@@ -1030,7 +1039,7 @@ window.lazyweb.onBuffer((snapshot) => {
   // Retain delivered content even if its viewport is already superseded.
   // Subsequent metadata-only snapshots refer to this exact buffer/tick pair.
   const buffer = snapshotStore.receive(snapshot);
-  if (!buffer) { window.lazyweb.refreshBuffer(); return; }
+  if (!buffer) { window.vimcanvas.refreshBuffer(); return; }
   if (Number.isInteger(buffer.uiRevision) && buffer.uiRevision < state.uiRevision) return;
   state.buffer = buffer;
   acceptInlineLayout();
@@ -1056,8 +1065,8 @@ window.lazyweb.onBuffer((snapshot) => {
   queueInlineRender();
 });
 
-window.lazyweb.onRedraw(processRedraw);
-window.lazyweb.onStatus((status) => {
+window.vimcanvas.onRedraw(processRedraw);
+window.vimcanvas.onStatus((status) => {
   statusElement.dataset.level = status.level || 'info';
   statusElement.textContent = status.message || '';
   if (status.level === 'error') {
@@ -1144,7 +1153,7 @@ settingsDialog.addEventListener('close', () => {
 
 // A narrow runtime switch for bundled providers; no arbitrary script loading.
 // Disabling a provider also clears its virtual rows on the Neovim side.
-window.lazywebPreview = Object.freeze({
+window.vimcanvasPreview = Object.freeze({
   list: () => previewRegistry.list(),
   setEnabled(id, enabled) {
     previewRegistry.setEnabled(id, enabled);
@@ -1158,7 +1167,7 @@ window.lazywebPreview = Object.freeze({
 state.grid = makeGrid();
 previewToggle.textContent = `行内渲染：${state.inlineEnabled ? '开' : '关'}`;
 previewToggle.setAttribute('aria-pressed', String(state.inlineEnabled));
-if (window.lazyweb.desktop) installDesktopUi({ focusInput,
+if (window.vimcanvas.desktop) installDesktopUi({ focusInput,
   resetBackend() {
     snapshotStore.current = null; state.buffer = null; state.grid = makeGrid();
     state.uiRevision = 0; state.uiModeReceived = false; state.uiViewports.clear();
@@ -1175,8 +1184,8 @@ if (window.lazyweb.desktop) installDesktopUi({ focusInput,
 calculateGridSize();
 queueFrame();
 
-if (window.lazyweb.testMode) {
-  window.__lazywebTest = Object.freeze({
+if (window.vimcanvas.testMode) {
+  window.__vimcanvasTest = Object.freeze({
     buffer: () => snapshotStore.current,
     presentation: () => ({ mode: state.mode, redrawIncomplete: state.redrawIncomplete, uiRevision: state.uiRevision,
       sourceCursorLine: state.sourceCursorLine, bufferCursorLine: state.buffer?.cursorLine,

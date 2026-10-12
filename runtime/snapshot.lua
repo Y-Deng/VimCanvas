@@ -1,4 +1,4 @@
-local imageRows = _G.lazyweb_images and _G.lazyweb_images.refresh() or {}
+local imageRows = _G.vimcanvas_images and _G.vimcanvas_images.refresh() or {}
 local window = vim.api.nvim_get_current_win()
 local buffer = vim.api.nvim_win_get_buf(window)
 local known = (...) or {}
@@ -8,8 +8,8 @@ local edits = nil
 -- The caller acknowledges only snapshots actually delivered to the renderer.
 -- Cursor/mode/viewport changes must not copy and serialize the entire buffer.
 if known.bufferId ~= buffer or known.changedtick ~= changedtick then
-  if known.bufferId == buffer and known.changedtick and _G.lazyweb_session then
-    edits = _G.lazyweb_session.delta(buffer, known.changedtick)
+  if known.bufferId == buffer and known.changedtick and _G.vimcanvas_session then
+    edits = _G.vimcanvas_session.delta(buffer, known.changedtick)
   end
   if not edits then text = table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, true), '\n') end
 end
@@ -22,8 +22,8 @@ local bottom = vim.fn.line('w$')
 -- Use the same window policy for overlays and virtual-row allocation. This
 -- includes an editor beside Explorer, and the real Snacks Zen editor.
 local inlineAllowed
-if _G.lazyweb_images then
-  inlineAllowed = _G.lazyweb_images.allowed(window)
+if _G.vimcanvas_images then
+  inlineAllowed = _G.vimcanvas_images.allowed(window)
 else
   -- Standalone protocol clients may request snapshots before layout setup.
   inlineAllowed = #vim.api.nvim_tabpage_list_wins(0) == 1
@@ -56,7 +56,7 @@ return {
   text = text,
   edits = edits,
   baseTick = edits and known.changedtick or nil,
-  recoveryFrom = vim.b[buffer].lazyweb_recovery_path,
+  recoveryFrom = vim.b[buffer].vimcanvas_recovery_path,
   bufferId = buffer,
   changedtick = changedtick,
   filePath = vim.api.nvim_buf_get_name(buffer),

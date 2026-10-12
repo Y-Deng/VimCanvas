@@ -1,6 +1,7 @@
 'use strict';
 
-const STORAGE_KEY = 'lazyweb.display-settings.v1';
+const STORAGE_KEY = 'vimcanvas.display-settings.v1';
+const LEGACY_STORAGE_KEY = 'lazyweb.display-settings.v1';
 const DEFAULT_DISPLAY_SETTINGS = Object.freeze({
   editorFontFamily: 'Cascadia Mono',
   editorFontSize: 14,
@@ -57,8 +58,10 @@ function normalizeDisplaySettings(value = {}) {
 
 function loadDisplaySettings(storage) {
   try {
-    const saved = storage?.getItem(STORAGE_KEY);
-    return normalizeDisplaySettings(saved ? JSON.parse(saved) : DEFAULT_DISPLAY_SETTINGS);
+    const saved = storage?.getItem(STORAGE_KEY) ?? storage?.getItem(LEGACY_STORAGE_KEY);
+    const normalized = normalizeDisplaySettings(saved ? JSON.parse(saved) : DEFAULT_DISPLAY_SETTINGS);
+    if (saved && storage?.getItem(STORAGE_KEY) === null) storage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+    return normalized;
   } catch {
     return { ...DEFAULT_DISPLAY_SETTINGS };
   }
@@ -84,6 +87,7 @@ function fontFamilyStack(primary, fallbacks = []) {
 module.exports = {
   DEFAULT_DISPLAY_SETTINGS,
   LIMITS,
+  LEGACY_STORAGE_KEY,
   STORAGE_KEY,
   fontFamilyStack,
   loadDisplaySettings,

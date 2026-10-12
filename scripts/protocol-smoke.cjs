@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const { toIpcValue } = require('../src/rpc-values.cjs');
 
 const root = path.resolve(__dirname, '..');
-const nvimBinary = process.env.LAZYWEB_NVIM
+const nvimBinary = process.env.VIMCANVAS_NVIM
   || path.join(root, 'vendor', 'nvim', 'nvim-win64', 'bin', 'nvim.exe');
 const example = path.join(root, 'examples', 'welcome.md');
 
@@ -68,7 +68,7 @@ async function run() {
 
   try {
     await client.request('nvim_ui_attach', [84, 28, { rgb: true, ext_linegrid: true }]);
-    await client.request('nvim_exec2', [`augroup LazyWebRenderer
+    await client.request('nvim_exec2', [`augroup VimCanvasRenderer
       autocmd!
       autocmd BufWinEnter * setlocal conceallevel=0 concealcursor=
     augroup END

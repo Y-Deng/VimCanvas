@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const root = path.resolve(__dirname, '..');
 fs.mkdirSync(path.join(root, 'work'), { recursive: true });
 const results = [];
-const scripts = ['backend-isolation-smoke', 'startup-smoke', 'ui-zoom-smoke', 'display-settings-smoke',
+const scripts = ['brand-migration-smoke', 'backend-isolation-smoke', 'startup-smoke', 'ui-zoom-smoke', 'display-settings-smoke',
   'protocol-smoke', 'preview-smoke', 'inline-smoke', 'markdown-protocol-smoke', 'render-cache-smoke',
   'renderer-state-smoke', 'navigation-smoke', 'gui-harness-smoke', 'image-smoke', 'image-protocol-smoke', 'latex-preview-smoke', 'latex-protocol-smoke', 'desktop-smoke', 'rpc-lifecycle-smoke'];
 let failed = 0;

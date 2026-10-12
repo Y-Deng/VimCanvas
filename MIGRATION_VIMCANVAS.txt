@@ -1,0 +1,27 @@
+VimCanvas engineering rename and upgrade compatibility
+
+Current identifiers
+- npm package: vimcanvas
+- Electron app ID: io.vimcanvas.editor
+- renderer API: window.vimcanvas / window.vimcanvasPreview
+- Neovim RPC prefix: vimcanvas:
+- environment prefix: VIMCANVAS_
+- Windows user-data directory: %APPDATA%\VimCanvas
+
+Upgrade from the pre-rename build
+- On the first packaged launch, desktop settings, user LazyVim configuration,
+  recovery records and welcome copies are copied from the former data directory
+  only when the corresponding VimCanvas item does not already exist.
+- The old directory is retained for rollback. Large bundled runtime profiles are
+  not duplicated; VimCanvas verifies and seeds its own pinned runtime.
+- The former environment-variable names are accepted as read-only aliases for
+  one compatibility generation. New documentation and scripts use VIMCANVAS_.
+- Browser display and preview preferences migrate from their former localStorage
+  keys when the new key is absent.
+
+Intentional boundary
+- The application ID changed, so Windows may temporarily show the former build
+  and VimCanvas as separate installed applications. Start VimCanvas, verify that
+  configuration and recovery data are present, then uninstall the former build.
+- Historical Git tags, validation snapshots and backup artifact filenames keep
+  their original names because rewriting history would invalidate verification.

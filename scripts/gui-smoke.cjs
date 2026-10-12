@@ -7,15 +7,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
-const output = path.resolve(process.env.LAZYWEB_QA_OUTPUT || path.join(root, '../../work/lazyweb-qa'));
+const output = path.resolve(process.env.VIMCANVAS_QA_OUTPUT || path.join(root, '../../work/vimcanvas-qa'));
 fs.mkdirSync(output, { recursive: true });
 fs.cpSync(path.join(root, 'examples/images'), path.join(output, 'images'), { recursive: true });
 const original = fs.readFileSync(path.join(root, 'examples/welcome.md'), 'utf8').replaceAll('\r\n', '\n').trimEnd();
 const fixture = path.join(output, 'qa-welcome.md');
 fs.writeFileSync(fixture, original + '\n');
-process.env.LAZYWEB_START_FILE = fixture;
-process.env.LAZYWEB_PROFILE = 'clean';
-process.env.LAZYWEB_TEST_MODE = '1';
+process.env.VIMCANVAS_START_FILE = fixture;
+process.env.VIMCANVAS_PROFILE = 'clean';
+process.env.VIMCANVAS_TEST_MODE = '1';
 app.setPath('userData', guiResult.freshProfile(output));
 const report = [];
 const log = message => {
@@ -55,7 +55,7 @@ async function run(win) {
     await waitFor(`![...document.querySelectorAll('.inline-block')].some(e => +e.dataset.startLine <= ${line} && +e.dataset.endLine >= ${line})`, 'source uncovered at line ' + line);
   };
   const screenshot = async name => fs.writeFileSync(path.join(output, name + '.png'), (await win.webContents.capturePage()).toPNG());
-  await evaluate(`window.__qaModes=[];window.__qaEvents=[];window.__qaErrors=[];window.addEventListener('error',e=>window.__qaErrors.push(e.message)); window.lazyweb.onRedraw(b => { window.__qaEvents.push(b); const events=b.events||b; window.__qaModes.push(...(typeof events[0]==='string' ? [events] : events).filter(e=>e[0]==='mode_change')); }); window.lazyweb.onBuffer(() => { window.__qaBuffer = window.__lazywebTest.buffer(); }); window.lazyweb.refreshBuffer();`);
+  await evaluate(`window.__qaModes=[];window.__qaEvents=[];window.__qaErrors=[];window.addEventListener('error',e=>window.__qaErrors.push(e.message)); window.vimcanvas.onRedraw(b => { window.__qaEvents.push(b); const events=b.events||b; window.__qaModes.push(...(typeof events[0]==='string' ? [events] : events).filter(e=>e[0]==='mode_change')); }); window.vimcanvas.onBuffer(() => { window.__qaBuffer = window.__vimcanvasTest.buffer(); }); window.vimcanvas.refreshBuffer();`);
   await waitFor(`window.__qaBuffer?.text && document.querySelector('#mode-status').textContent === 'NORMAL'`, 'initial real backend + NORMAL');
   await waitFor(`document.querySelector('.inline-mermaid svg text')?.textContent.length > 0`, 'Mermaid visible text labels');
   await evaluate(`document.querySelector('#nvim-canvas').focus()`);
@@ -65,7 +65,7 @@ async function run(win) {
   await screenshot('02-normal-formula-source');
   await evaluate(`
     window.__retainedMermaid = document.querySelector('.inline-mermaid');
-    window.__lazywebTest.resetMetrics();
+    window.__vimcanvasTest.resetMetrics();
     window.__previewStability = { frames: 0, missing: 0, detachments: 0, active: true };
     window.__previewObserver = new MutationObserver(records => {
       for (const r of records) for (const node of r.removedNodes)
@@ -84,7 +84,7 @@ async function run(win) {
   await go(17);
   await delay(100);
   assert(await evaluate(`document.querySelector('.inline-mermaid') === window.__retainedMermaid`));
-  assert.equal((await evaluate('window.__lazywebTest.metrics()')).parses, 0);
+  assert.equal((await evaluate('window.__vimcanvasTest.metrics()')).parses, 0);
   const stability = await evaluate(`window.__previewStability.active=false; window.__previewObserver.disconnect(); window.__previewStability`);
   assert(stability.frames > 0);
   assert.equal(stability.missing, 0, 'unaffected Mermaid stays visible on every sampled frame');
@@ -94,7 +94,7 @@ async function run(win) {
   assert(await evaluate(`(() => {
     const c=document.querySelector('#nvim-canvas'), ctx=c.getContext('2d');
     const partial=ctx.getImageData(0,0,c.width,c.height).data;
-    window.__lazywebTest.fullPaint();
+    window.__vimcanvasTest.fullPaint();
     const full=ctx.getImageData(0,0,c.width,c.height).data;
     return partial.every((value,i)=>value===full[i]);
   })()`));
@@ -201,7 +201,7 @@ app.on('browser-window-created', (_event, win) => {
       try { log('STATE ' + JSON.stringify(await win.webContents.executeJavaScript(`({buffer:window.__qaBuffer, modeChanges:window.__qaModes, mode:document.querySelector('#mode-status').textContent, focus:document.activeElement.id})`))); } catch {}
       try { fs.writeFileSync(path.join(output, 'failure.png'), (await win.webContents.capturePage()).toPNG()); } catch {}
       completed = true;
-      await win.webContents.executeJavaScript(`window.lazyweb.input('<Esc>:qa!<CR>')`).catch(() => {});
+      await win.webContents.executeJavaScript(`window.vimcanvas.input('<Esc>:qa!<CR>')`).catch(() => {});
     });
   });
 });
@@ -209,7 +209,7 @@ setTimeout(() => {
   if (completed) return;
   testFailed = true;
   log('FAIL timed out after 60 seconds');
-  windowRef?.webContents.executeJavaScript(`window.lazyweb.input('<Esc>:qa!<CR>')`).catch(() => app.exit(1));
+  windowRef?.webContents.executeJavaScript(`window.vimcanvas.input('<Esc>:qa!<CR>')`).catch(() => app.exit(1));
 }, 60000).unref();
 app.on('will-quit', () => { if (testFailed) app.exit(1); });
 require('../main.cjs');

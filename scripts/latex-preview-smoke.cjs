@@ -28,7 +28,7 @@ async function run() {
   }
   assert.equal(cache.diagnostics.length,1);
   assert.match(cache.diagnostics[0].message,/unknowncommand/);
-  assert.equal(blocks.at(-1).images[0].href,'images/lazyweb-layers.svg');
+  assert.equal(blocks.at(-1).images[0].href,'images/vimcanvas-layers.svg');
   const cost = renders;
   for(let i=0;i<100;i++) assert.equal(cache.get({...doc,cursorLine:i}),blocks);
   assert.equal(renders,cost);assert.equal(cache.parseCount,1);

@@ -23,14 +23,14 @@ const watchdog = setTimeout(() => { console.error('FAIL desktop integration time
 process.on('exit', () => { for (const child of children) child.kill(); if (!completed) { fs.appendFileSync(path.join(scratch, 'report.txt'), 'FAIL suite did not complete\n'); process.exitCode = 1; } });
 async function backend(store) {
   stores.push(store);
-  const spec = resolveBackend({ ...process.env, LAZYWEB_PROFILE: 'clean', LAZYWEB_BACKEND: 'native', LAZYWEB_NVIM: '' });
+  const spec = resolveBackend({ ...process.env, VIMCANVAS_PROFILE: 'clean', VIMCANVAS_BACKEND: 'native', VIMCANVAS_NVIM: '' });
   const proc = spawn(spec.command, ['--headless', '--embed', '--clean', '-n'], { env: spec.profile.env,
     cwd: scratch, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
   children.push(proc);
   const nvim = attach({ proc, options: { logger: { debug() {}, info() {}, warn() {}, error() {} } } });
   proc.stderr.on('data', data => fs.appendFileSync(path.join(scratch, 'report.txt'), data));
-  nvim.on('notification', (method, args) => { if (method === 'lazyweb:change') store.record(args[0]); });
-  nvim.on('request', (method, _args, response) => response.send(method === 'lazyweb:clipboard-read' ? [['系统剪贴板'], 'v'] : null));
+  nvim.on('notification', (method, args) => { if (method === 'vimcanvas:change') store.record(args[0]); });
+  nvim.on('request', (method, _args, response) => response.send(method === 'vimcanvas:clipboard-read' ? [['系统剪贴板'], 'v'] : null));
   const channel = (await nvim.request('nvim_get_api_info', []))[0];
   await nvim.request('nvim_ui_attach', [100, 35, { rgb: true, ext_linegrid: true }]);
   await nvim.request('nvim_exec_lua', [fs.readFileSync(path.join(root, 'runtime/images.lua'), 'utf8'), []]);

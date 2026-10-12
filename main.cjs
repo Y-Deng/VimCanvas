@@ -13,6 +13,8 @@ const { SessionStore } = require('./src/session-store.cjs');
 const { DesktopActions } = require('./src/desktop-actions.cjs');
 const { commandLineTargets, resolveTarget } = require('./src/open-target.cjs');
 const { prepareRuntime } = require('./src/packaged-runtime.cjs');
+const { compatibleEnvironment } = require('./src/brand-compat.cjs');
+const { configureUserData } = require('./src/brand-migration.cjs');
 const { version } = require('./package.json');
 const imageLoader = new LocalImageLoader();
 
@@ -87,7 +89,7 @@ function perform(action, payload) {
         result = report;
       } else if (action === 'data-folder') await shell.openPath(store.directory);
       else if (action === 'config-folder') await shell.openPath(desktopState().configDirectory);
-      else if (action === 'updates') await shell.openExternal('https://github.com/Y-Deng/Vim_GUI/releases');
+      else if (action === 'updates') await shell.openExternal('https://github.com/Y-Deng/VimCanvas/releases');
       else if (action === 'about') await dialog.showMessageBox(windowRef, { title: '关于 VimCanvas',
         message: `VimCanvas ${version}`, detail: '真实 Neovim / LazyVim · Markdown 原位预览 · LaTeX Beta\n恢复副本每 500 ms 写入本机。\n第三方许可见安装目录 THIRD_PARTY_NOTICES.txt。' });
       else if (action === 'clear-cache') {
@@ -115,32 +117,33 @@ function windowsPathToWsl(input) {
 }
 
 function resolveLaunchSpec(base = process.env) {
+  base = compatibleEnvironment(base);
   const spec = resolveBackend(base, runtimeOptions);
   const targets = commandLineTargets(process.argv, Boolean(app.isPackaged));
-  const startFile = path.resolve(targets[0] || base.LAZYWEB_START_FILE || runtimeOptions.welcomeFile || DEFAULT_FILE);
+  const startFile = path.resolve(targets[0] || base.VIMCANVAS_START_FILE || runtimeOptions.welcomeFile || DEFAULT_FILE);
   queuedTargets.push(...targets.slice(1));
   // GUI-owned recovery copies avoid blocking startup on an orphaned E325 swap
   // prompt. Advanced users can still explicitly enable Neovim's own swap files.
-  const swapArgs = base.LAZYWEB_USE_SWAP === '1' ? [] : ['-n'];
+  const swapArgs = base.VIMCANVAS_USE_SWAP === '1' ? [] : ['-n'];
   let extraArgs = [];
 
-  if (base.LAZYWEB_NVIM_ARGS_JSON) {
+  if (base.VIMCANVAS_NVIM_ARGS_JSON) {
     try {
-      const parsed = JSON.parse(base.LAZYWEB_NVIM_ARGS_JSON);
+      const parsed = JSON.parse(base.VIMCANVAS_NVIM_ARGS_JSON);
       if (Array.isArray(parsed) && parsed.every((value) => typeof value === 'string')) {
         extraArgs = parsed;
       } else {
         throw new Error('需要字符串数组');
       }
     } catch (error) {
-      throw new Error(`LAZYWEB_NVIM_ARGS_JSON 不是合法的字符串数组：${error.message}`);
+      throw new Error(`VIMCANVAS_NVIM_ARGS_JSON 不是合法的字符串数组：${error.message}`);
     }
   }
 
   return {
     ...spec,
     args: [...spec.prefixArgs, '--embed', ...swapArgs, ...spec.profile.args,
-      '--cmd', 'let g:lazyweb = 1', ...(app.isPackaged ? ['--cmd', 'let g:lazyweb_release = 1'] : []),
+      '--cmd', 'let g:vimcanvas = 1', ...(app.isPackaged ? ['--cmd', 'let g:vimcanvas_release = 1'] : []),
       ...extraArgs, spec.backend === 'wsl' ? windowsPathToWsl(startFile) : startFile],
     startFile,
   };
@@ -275,11 +278,11 @@ async function startNeovim(base = process.env) {
   nvim = client;
   nvim.on('notification', (method, args) => {
     if (child !== nvimProcess) return;
-    if (method === 'lazyweb:change') {
+    if (method === 'vimcanvas:change') {
       try { store?.record(args[0]); } catch (error) { reportError(error); }
     }
-    if (method === 'lazyweb:state-changed') scheduleBufferPublish();
-    if (method === 'lazyweb:clipboard' && clipboard) {
+    if (method === 'vimcanvas:state-changed') scheduleBufferPublish();
+    if (method === 'vimcanvas:clipboard' && clipboard) {
       const lines = args[0];
       if (Array.isArray(lines) && lines.every(x => typeof x === 'string')) {
         lastClipboard = { text: lines.join('\n') + (args[1] === 'V' ? '\n' : ''), type: args[1] };
@@ -293,7 +296,7 @@ async function startNeovim(base = process.env) {
     }
   });
   nvim.on('request', async (method, _args, response) => {
-    if (method !== 'lazyweb:clipboard-read') { client.rpcSession.respond(response, 'Unknown request', true); return; }
+    if (method !== 'vimcanvas:clipboard-read') { client.rpcSession.respond(response, 'Unknown request', true); return; }
     try {
       const text = (await clipboard?.readText()) || '';
       const type = text === lastClipboard.text ? lastClipboard.type : 'v';
@@ -311,7 +314,7 @@ async function startNeovim(base = process.env) {
     ext_popupmenu: false,
     ext_tabline: false,
   }]);
-  await client.request('nvim_exec2', [`augroup LazyWebRenderer
+  await client.request('nvim_exec2', [`augroup VimCanvasRenderer
     autocmd!
     autocmd BufWinEnter * setlocal conceallevel=0 concealcursor=
   augroup END
@@ -346,7 +349,7 @@ async function restartBackend({ repair = false } = {}) {
     // Capture all live modified buffers before terminating a still-alive backend.
     if (nvim) {
       const previous = nvim;
-      try { await previous.request('nvim_exec_lua', ['_G.lazyweb_session.capture()', []]); }
+      try { await previous.request('nvim_exec_lua', ['_G.vimcanvas_session.capture()', []]); }
       catch (error) { if (previous.rpcSession.connected) throw error; }
     }
     store?.flush();
@@ -375,7 +378,7 @@ function registerIpc() {
   const setPreviewLayout = async (event, payload) => {
     if (!trusted(event) || !nvim) return false;
     const accepted = await nvim.request('nvim_exec_lua', [
-      'return _G.lazyweb_preview and _G.lazyweb_preview.set_plan(...) or false', [payload]]);
+      'return _G.vimcanvas_preview and _G.vimcanvas_preview.set_plan(...) or false', [payload]]);
     scheduleBufferPublish();
     return accepted;
   };
@@ -386,7 +389,7 @@ function registerIpc() {
     try {
       if (!Number.isInteger(payload?.bufferId) || !Number.isInteger(payload?.changedtick)
           || typeof payload?.href !== 'string' || payload.href.length > 4096) throw new Error('图片请求无效');
-      if ((process.env.LAZYWEB_BACKEND || '').toLowerCase() === 'wsl') throw new Error('WSL 后端的图片读取暂未接入；请使用本机后端');
+      if ((process.env.VIMCANVAS_BACKEND || '').toLowerCase() === 'wsl') throw new Error('WSL 后端的图片读取暂未接入；请使用本机后端');
       const filePath = await nvim.request('nvim_exec_lua', [`
         local p = ...
         local b = vim.api.nvim_get_current_buf()
@@ -577,6 +580,7 @@ function createWindow() {
   windowRef.on('closed', () => { windowRef = null; });
 }
 
+const brandMigration = configureUserData(app);
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 
 if (!hasSingleInstanceLock) {
@@ -601,6 +605,8 @@ if (!hasSingleInstanceLock) {
   app.whenReady().then(() => {
     const dataDirectory = app.getPath ? app.getPath('userData') : path.join(APP_ROOT, 'work', 'desktop-test');
     store = new SessionStore(dataDirectory);
+    if (brandMigration.migrated) store.log(`Migrated user-owned data from: ${brandMigration.sources.join(', ')}`);
+    for (const message of brandMigration.errors) store.log('Brand migration warning: ' + message);
     store.onError = error => reportError(new Error(`恢复副本写入失败：${error.message}`));
     if (app.isPackaged) runtimeOptions = prepareRuntime(process.resourcesPath, dataDirectory);
     desktop = new DesktopActions({ client: () => nvim, window: () => windowRef, dialog, shell, store,

@@ -65,7 +65,7 @@ const ipc = new EventEmitter();
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../preload.cjs'), 'utf8'), {
   process: { env: {} }, require: name => {
     assert.equal(name, 'electron');
-    return { ipcRenderer: ipc, contextBridge: { exposeInMainWorld(name, value) { assert.equal(name, 'lazyweb'); bridge = value; } } };
+    return { ipcRenderer: ipc, contextBridge: { exposeInMainWorld(name, value) { assert.equal(name, 'vimcanvas'); bridge = value; } } };
   },
 });
 let received;

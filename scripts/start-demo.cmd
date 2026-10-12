@@ -16,9 +16,9 @@ if not exist "node_modules\electron" (
 )
 
 rem Explicit system/WSL mode and executable overrides do not need a download.
-if /I "%LAZYWEB_PROFILE%"=="user" goto :launch
-if /I "%LAZYWEB_BACKEND%"=="wsl" goto :launch
-if defined LAZYWEB_NVIM goto :launch
+if /I "%VIMCANVAS_PROFILE%"=="user" goto :launch
+if /I "%VIMCANVAS_BACKEND%"=="wsl" goto :launch
+if defined VIMCANVAS_NVIM goto :launch
 if not exist "vendor\nvim\nvim-win64\bin\nvim.exe" if not exist "vendor\nvim\bin\nvim.exe" (
   echo Installing portable Neovim...
   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "scripts\install-nvim.ps1"

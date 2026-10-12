@@ -1,6 +1,6 @@
 {
-  "name": "lazyvim-web-gui-demo",
-  "version": "1.0.0-rc.2",
+  "name": "vimcanvas",
+  "version": "1.0.0-rc.3",
   "private": true,
   "author": "VimCanvas contributors",
   "license": "UNLICENSED",

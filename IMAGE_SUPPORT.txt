@@ -4,7 +4,7 @@ Date: 2026-10-11
 USAGE
 Save the Markdown file, then put images in the same folder or a child folder:
   ![Description](./images/result.png)
-The default examples/welcome.md now includes examples/images/lazyweb-layers.svg.
+The default examples/welcome.md now includes examples/images/vimcanvas-layers.svg.
 Press G to reach the example near the end. Click the picture or move onto its
 source paragraph to edit the Markdown. Move away to restore the preview.
 Restart the old Demo window; the badge should read DEMO 0.2.4.
@@ -79,7 +79,7 @@ Previous 0.2.1 reports do not count as verification for this version.
 DESKTOP REGRESSION
 After closing any running Demo window:
   npm run test:images-gui
-Uses disposable work/lazyweb-images-gui/images.md and copied image fixtures.
+Uses disposable work/vimcanvas-images-gui/images.md and copied image fixtures.
 Checks real SVG/PNG decode, click-to-source, Insert/Escape, node reuse, toggle,
 missing-image placeholder, resize bounds, and saves a screenshot/report.
 Existing GUI and LazyVim GUI tests now copy the example images with their fixture.

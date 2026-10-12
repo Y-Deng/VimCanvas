@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const {
   DEFAULT_DISPLAY_SETTINGS,
+  LEGACY_STORAGE_KEY,
   STORAGE_KEY,
   fontFamilyStack,
   loadDisplaySettings,
@@ -16,6 +17,10 @@ const storage = {
 };
 
 assert.deepEqual(loadDisplaySettings(storage), DEFAULT_DISPLAY_SETTINGS);
+memory.set(LEGACY_STORAGE_KEY, JSON.stringify({ editorFontSize: 17 }));
+assert.equal(loadDisplaySettings(storage).editorFontSize, 17);
+assert.equal(JSON.parse(memory.get(STORAGE_KEY)).editorFontSize, 17);
+memory.clear();
 
 const normalized = normalizeDisplaySettings({
   editorFontFamily: '  JetBrains Mono; color:red  ',
@@ -41,6 +46,6 @@ memory.set(STORAGE_KEY, '{broken');
 assert.deepEqual(loadDisplaySettings(storage), DEFAULT_DISPLAY_SETTINGS);
 assert.doesNotThrow(() => saveDisplaySettings({ setItem() { throw new Error('read only'); } }, saved));
 
-const stack = fontFamilyStack('Cascadia Mono";background:red', ['LazyWeb Symbols', 'monospace']);
-assert.equal(stack, '"Cascadia Monobackground:red", "LazyWeb Symbols", monospace');
+const stack = fontFamilyStack('Cascadia Mono";background:red', ['VimCanvas Symbols', 'monospace']);
+assert.equal(stack, '"Cascadia Monobackground:red", "VimCanvas Symbols", monospace');
 console.log('PASS display setting defaults, validation, safe font stacks and persistence');

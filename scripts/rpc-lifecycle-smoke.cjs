@@ -25,7 +25,7 @@ async function deadline(promise) {
   })]); } finally { clearTimeout(timer); }
 }
 async function backend() {
-  const spec = resolveBackend({ ...process.env, LAZYWEB_PROFILE: 'clean', LAZYWEB_BACKEND: 'native', LAZYWEB_NVIM: '' });
+  const spec = resolveBackend({ ...process.env, VIMCANVAS_PROFILE: 'clean', VIMCANVAS_BACKEND: 'native', VIMCANVAS_NVIM: '' });
   const proc = spawn(spec.command, ['--embed', '--headless', '--clean', '-n'], {
     env: spec.profile.env, cwd: root, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
   });

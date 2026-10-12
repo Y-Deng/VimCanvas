@@ -1,12 +1,14 @@
-VimCanvas 1.0.0-rc.2 validation - 2026-10-12
+VimCanvas 1.0.0-rc.3 validation - 2026-10-12
 
 Status: Windows x64 release candidate, NOT stable v1.0.
 
 Brand compatibility:
-- The user-facing product name is VimCanvas.
-- The application ID, package name, internal protocol/environment namespaces
-  and existing data locations remain stable so older configuration and
-  recovery data continue to work.
+- Product name, application ID, package name, protocol/environment namespaces,
+  renderer API, Lua globals, font and test artifact names are now VimCanvas.
+- The first packaged launch copies user-owned settings, configuration and
+  recovery records from the former data directory without overwriting newer
+  VimCanvas data. The old directory remains available for rollback.
+- Former environment and browser-storage names are read-only migration aliases.
 
 Implemented:
 - Native file/folder dialogs, recent entries, new/save/save-as/save-all,
@@ -20,8 +22,8 @@ Implemented:
   exact npm/plugin pins, runtime file hashes and third-party notices.
 
 Evidence:
-- VimCanvas 1.0.0-rc.2 npm test: 18 suites passed, including real Neovim
-  and LazyVim integration.
+- VimCanvas 1.0.0-rc.3 npm test: 19 suites passed, including brand/data
+  migration plus real Neovim and LazyVim integration.
 - RPC lifecycle: deterministic initial-handshake EPIPE plus 12 real Neovim
   normal-exit/crash/kill cycles, 25 concurrent requests each; callers settle,
   stale calls/clipboard replies do not write, late replies do not corrupt RPC.
@@ -48,10 +50,10 @@ Evidence:
   reattach when leaving source blocks. Fixed waits are NOT latency/FPS data.
 - The Zen click test waits for rich content to return after transient Snacks
   notifications. The application still uses native-source fallback for popups.
-- VimCanvas-1.0.0-rc.2-win-x64.zip has SHA-256
-  6d35273995a967916a90123403d92bb8e4401c95f2ea0b8a9f8c0490fbdae066.
+- The final ZIP checksum is written to dist/SHA256SUMS.txt after packaging;
+  it is intentionally not embedded in the archive to avoid a self-reference.
   Packaged Neovim/LazyVim startup and SHA-256 verification passed for 8,551
-  runtime files; 25 packaged app sources match the current working source.
+  runtime files; 27 packaged app sources match the current working source.
   ZIP archive integrity passed. Rerun npm run test:release after any rebuild.
   This is not a whole-app clean-machine GUI test or an installer acceptance.
 

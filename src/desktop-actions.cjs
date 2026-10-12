@@ -25,7 +25,7 @@ class DesktopActions {
       end
       if vim.bo[b].buftype ~= '' then error('请先选择文件编辑区') end
       return { id = b, name = vim.api.nvim_buf_get_name(b), modified = vim.bo[b].modified,
-        suggested = vim.b[b].lazyweb_recovery_path or '' }`);
+        suggested = vim.b[b].vimcanvas_recovery_path or '' }`);
   }
   async open(values) {
     this.native();
@@ -89,7 +89,7 @@ class DesktopActions {
   async saveAll() {
     const buffers = await this.lua(`local result = {}; for _, b in ipairs(vim.api.nvim_list_bufs()) do
       if vim.api.nvim_buf_is_loaded(b) and vim.bo[b].buftype == '' and vim.bo[b].modified then
-        result[#result+1] = {id=b, name=vim.api.nvim_buf_get_name(b), suggested=vim.b[b].lazyweb_recovery_path or ''}
+        result[#result+1] = {id=b, name=vim.api.nvim_buf_get_name(b), suggested=vim.b[b].vimcanvas_recovery_path or ''}
       end end; return result`);
     for (const buffer of buffers) if (!await this.saveBuffer(buffer)) return false;
     return true;
@@ -149,7 +149,7 @@ class DesktopActions {
     }
     for (const record of records) {
       await this.lua(`local r = ...; local b = vim.api.nvim_create_buf(true, false)
-        vim.b[b].lazyweb_recovery_path = r.originalPath
+        vim.b[b].vimcanvas_recovery_path = r.originalPath
         vim.api.nvim_set_current_buf(b)
         vim.api.nvim_buf_set_lines(b, 0, -1, true, r.lines)
         vim.bo[b].filetype = r.filetype
@@ -158,7 +158,7 @@ class DesktopActions {
         if type(r.endofline) == 'boolean' then vim.bo[b].endofline = r.endofline end
         if type(r.bomb) == 'boolean' then vim.bo[b].bomb = r.bomb end
         vim.bo[b].modified = true
-        _G.lazyweb_session.capture()`, [record]);
+        _G.vimcanvas_session.capture()`, [record]);
       // Flush the new buffer's snapshot before dropping the old recovery copy.
       this.store.flush();
       this.store.dismiss(record.id);

@@ -56,9 +56,9 @@ async function exerciseRecovery(accept) {
     app, BrowserWindow: Window, ipcMain: { handle() {}, on() {} },
     dialog: { async showMessageBox(_win, options) { dialogs.push(options); return { response: accept ? 0 : 1 }; } },
   };
-  const env = { ...process.env, LAZYWEB_PROFILE: 'user', LAZYWEB_BACKEND: 'native',
-    LAZYWEB_NVIM: path.join(fixture, 'missing-nvim.exe'), LAZYWEB_NVIM_ARGS_JSON: '',
-    LAZYWEB_START_FILE: path.join(root, 'examples/welcome.md') };
+  const env = { ...process.env, VIMCANVAS_PROFILE: 'user', VIMCANVAS_BACKEND: 'native',
+    VIMCANVAS_NVIM: path.join(fixture, 'missing-nvim.exe'), VIMCANVAS_NVIM_ARGS_JSON: '',
+    VIMCANVAS_START_FILE: path.join(root, 'examples/welcome.md') };
   const context = vm.createContext({
     require: name => name === 'electron' ? api : name === 'node:child_process'
       ? { spawn: (command, args, options) => {
@@ -78,7 +78,7 @@ async function exerciseRecovery(accept) {
     assert.equal(dialogs[0].message, '系统 Neovim 不可用');
     assert.equal(dialogs[0].buttons[0], '使用内置隔离环境');
     assert(dialogs[0].detail.includes('START_DEMO.cmd'));
-    assert.equal(env.LAZYWEB_PROFILE, 'user', 'recovery mutated parent environment');
+    assert.equal(env.VIMCANVAS_PROFILE, 'user', 'recovery mutated parent environment');
     if (accept) {
       assert(statuses.some(s => s.level === 'ready' && s.message.includes('lazyvim · 隔离环境')), JSON.stringify(statuses));
       assert.equal(commands.length, 2);
@@ -151,14 +151,14 @@ function exerciseLaunchers() {
   // Replace npm only in the synthetic project, stopping before Electron starts.
   fs.writeFileSync(path.join(dir, 'npm.cmd'), '@echo off\r\nnode "%~dp0capture.cjs" %*\r\n');
   fs.writeFileSync(path.join(dir, 'capture.cjs'), `require('node:fs').writeFileSync('capture.json', JSON.stringify({
-    profile:process.env.LAZYWEB_PROFILE, backend:process.env.LAZYWEB_BACKEND,
-    nvim:process.env.LAZYWEB_NVIM, extra:process.env.LAZYWEB_NVIM_ARGS_JSON, args:process.argv.slice(2)
+    profile:process.env.VIMCANVAS_PROFILE, backend:process.env.VIMCANVAS_BACKEND,
+    nvim:process.env.VIMCANVAS_NVIM, extra:process.env.VIMCANVAS_NVIM_ARGS_JSON, args:process.argv.slice(2)
   }));`);
   for (const file of ['START_DEMO.cmd', 'START_LATEX_DEMO.cmd', 'START_SYSTEM_NVIM.cmd']) {
     const proc = spawnSync(process.env.ComSpec || 'cmd.exe', ['/d', '/c', file], {
       cwd: dir, encoding: 'utf8', windowsHide: true, timeout: 10000,
-      env: { ...process.env, LAZYWEB_PROFILE: 'user', LAZYWEB_BACKEND: 'wsl',
-        LAZYWEB_NVIM: 'old-nvim.exe', LAZYWEB_NVIM_ARGS_JSON: '["-u","old-init.lua"]' },
+      env: { ...process.env, VIMCANVAS_PROFILE: 'user', VIMCANVAS_BACKEND: 'wsl',
+        VIMCANVAS_NVIM: 'old-nvim.exe', VIMCANVAS_NVIM_ARGS_JSON: '["-u","old-init.lua"]' },
     });
     assert.ifError(proc.error); assert.equal(proc.status, 0, proc.stdout + proc.stderr);
     const result = JSON.parse(fs.readFileSync(path.join(dir, 'capture.json'), 'utf8'));

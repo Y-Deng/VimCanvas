@@ -1,6 +1,6 @@
 -- Shared preview layout (legacy filename retained for 0.2.x protocol tests).
 -- Formula/image height is presentation-only; the source buffer is never edited.
-local M = { ns = vim.api.nvim_create_namespace('lazyweb.images'), rows = {}, plan = nil }
+local M = { ns = vim.api.nvim_create_namespace('vimcanvas.images'), rows = {}, plan = nil }
 local signature = ''
 local marked_buffer = nil
 
@@ -107,13 +107,13 @@ function M.set_plan(p)
   return true
 end
 
-local group = vim.api.nvim_create_augroup('LazyWebImages', { clear = true })
+local group = vim.api.nvim_create_augroup('VimCanvasImages', { clear = true })
 vim.api.nvim_create_autocmd({ 'CursorMoved', 'CursorMovedI', 'ModeChanged', 'TextChanged',
   'TextChangedI', 'BufEnter', 'WinEnter', 'WinResized' }, { group = group, callback = function()
     -- A truthy callback result removes the autocmd. refresh returns a table,
     -- so do not return its result from this persistent subscription.
     M.refresh()
   end })
-_G.lazyweb_images = M
-_G.lazyweb_preview = M
+_G.vimcanvas_images = M
+_G.vimcanvas_preview = M
 return true
