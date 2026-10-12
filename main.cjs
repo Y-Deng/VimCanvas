@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { attach } = require('neovim');
 const { toIpcValue } = require('./src/rpc-values.cjs');
-const { backendProfile } = require('./src/backend-profile.cjs');
+const { resolveBackend, isolatedLaunchEnv, backendStartError } = require('./src/backend-launch.cjs');
 const { LocalImageLoader } = require('./src/image-loader.cjs');
 const imageLoader = new LocalImageLoader();
 
@@ -38,59 +38,33 @@ function windowsPathToWsl(input) {
   return `/mnt/${match[1].toLowerCase()}/${match[2].replaceAll('\\', '/')}`;
 }
 
-function firstExisting(candidates) {
-  return candidates.find((candidate) => candidate && fs.existsSync(candidate));
-}
-
-function resolveLaunchSpec() {
-  const backend = (process.env.LAZYWEB_BACKEND || 'native').toLowerCase();
-  const profile = backendProfile(process.env, backend);
+function resolveLaunchSpec(base = process.env) {
+  const spec = resolveBackend(base);
   const userFile = process.argv.slice(2).find((value) => !value.startsWith('-'));
-  const startFile = path.resolve(userFile || process.env.LAZYWEB_START_FILE || DEFAULT_FILE);
+  const startFile = path.resolve(userFile || base.LAZYWEB_START_FILE || DEFAULT_FILE);
   // Crash recovery must eventually be implemented by the GUI itself. Until
   // then, disable Neovim swap files by default so an orphaned embedded process
   // cannot replace the editor with an interactive E325 prompt on next launch.
-  const swapArgs = process.env.LAZYWEB_USE_SWAP === '1' ? [] : ['-n'];
+  const swapArgs = base.LAZYWEB_USE_SWAP === '1' ? [] : ['-n'];
   let extraArgs = [];
 
-  if (process.env.LAZYWEB_NVIM_ARGS_JSON) {
+  if (base.LAZYWEB_NVIM_ARGS_JSON) {
     try {
-      const parsed = JSON.parse(process.env.LAZYWEB_NVIM_ARGS_JSON);
+      const parsed = JSON.parse(base.LAZYWEB_NVIM_ARGS_JSON);
       if (Array.isArray(parsed) && parsed.every((value) => typeof value === 'string')) {
         extraArgs = parsed;
+      } else {
+        throw new Error('需要字符串数组');
       }
     } catch (error) {
       throw new Error(`LAZYWEB_NVIM_ARGS_JSON 不是合法的字符串数组：${error.message}`);
     }
   }
 
-  if (backend === 'wsl') {
-    const distroArgs = process.env.LAZYWEB_WSL_DISTRO
-      ? ['-d', process.env.LAZYWEB_WSL_DISTRO]
-      : [];
-    const wslNvim = process.env.LAZYWEB_NVIM || 'nvim';
-    return {
-      backend,
-      profile,
-      command: 'wsl.exe',
-      args: [...distroArgs, '--exec', wslNvim, '--embed', ...swapArgs, ...extraArgs, windowsPathToWsl(startFile)],
-      startFile,
-    };
-  }
-
-  const portableWindowsNvim = firstExisting([
-    path.join(APP_ROOT, 'vendor', 'nvim', 'nvim-win64', 'bin', 'nvim.exe'),
-    path.join(APP_ROOT, 'vendor', 'nvim', 'bin', 'nvim.exe'),
-  ]);
-  const command = process.env.LAZYWEB_NVIM
-    || portableWindowsNvim
-    || (process.platform === 'win32' ? 'nvim.exe' : 'nvim');
-
   return {
-    backend,
-    profile,
-    command,
-    args: ['--embed', ...swapArgs, ...profile.args, '--cmd', 'let g:lazyweb = 1', ...extraArgs, startFile],
+    ...spec,
+    args: [...spec.prefixArgs, '--embed', ...swapArgs, ...spec.profile.args,
+      '--cmd', 'let g:lazyweb = 1', ...extraArgs, spec.backend === 'wsl' ? windowsPathToWsl(startFile) : startFile],
     startFile,
   };
 }
@@ -131,18 +105,37 @@ function scheduleBufferPublish() {
   bufferTimer = setTimeout(() => { bufferTimer = null; publishBuffer(); }, 16);
 }
 
-async function startNeovim() {
-  const spec = resolveLaunchSpec();
+async function startNeovim(base = process.env) {
+  const spec = resolveLaunchSpec(base);
   send('nvim:status', {
     level: 'info',
-    message: `正在启动 ${spec.backend === 'wsl' ? 'WSL' : '本机'} Neovim…`,
+    message: `正在启动 ${spec.backend === 'wsl' ? 'WSL' : '本机'} Neovim [${spec.profile.name === 'user' ? '宿主机配置' : '隔离环境'}]…`,
   });
 
+  // A missing working directory also produces ENOENT. Diagnose it separately
+  // so it cannot be mistaken for a missing system executable.
+  const cwd = path.dirname(spec.startFile);
+  if (!fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) throw new Error(`文件所在目录不存在：${cwd}`);
   nvimProcess = spawn(spec.command, spec.args, {
-    cwd: path.dirname(spec.startFile),
+    cwd,
     env: spec.profile.env,
     windowsHide: true,
     stdio: ['pipe', 'pipe', 'pipe'],
+  });
+
+  // Surface ENOENT/EACCES through the existing startup dialog instead of
+  // leaving the RPC attachment waiting for a process that never started.
+  await new Promise((resolve, reject) => {
+    const startingProcess = nvimProcess;
+    const onError = error => {
+      nvimProcess = null;
+      reject(backendStartError(error, spec));
+    };
+    startingProcess.once('error', onError);
+    startingProcess.once('spawn', () => {
+      startingProcess.removeListener('error', onError);
+      resolve();
+    });
   });
 
   nvimProcess.stderr.on('data', (chunk) => {
@@ -202,7 +195,8 @@ async function startNeovim() {
   setlocal conceallevel=0 concealcursor=
   set noshowmode noshowcmd`, { output: false }]);
   await nvim.request('nvim_exec_lua', [fs.readFileSync(path.join(APP_ROOT, 'runtime', 'images.lua'), 'utf8'), []]);
-  send('nvim:status', { level: 'ready', message: `已连接 [${spec.profile.name}]：${spec.command}` });
+  const profileLabel = spec.profile.name === 'user' ? 'user · 宿主机配置' : `${spec.profile.name} · 隔离环境`;
+  send('nvim:status', { level: 'ready', message: `已连接 [${profileLabel}]：${spec.command}` });
   await publishBuffer();
 }
 
@@ -320,6 +314,30 @@ async function requestWindowClose() {
   }
 }
 
+async function startWithErrorDialog() {
+  let base = process.env;
+  while (windowRef && !windowRef.isDestroyed() && !shuttingDown) {
+    try {
+      await startNeovim(base);
+      return;
+    } catch (error) {
+      if (!windowRef || windowRef.isDestroyed() || shuttingDown) return;
+      send('nvim:status', { level: 'error', message: error.message });
+      const canRetry = error.canUseIsolated === true;
+      const { response } = await dialog.showMessageBox(windowRef, {
+        type: 'error', title: 'Neovim 启动失败',
+        message: canRetry ? '系统 Neovim 不可用' : '无法启动嵌入式 Neovim',
+        detail: `${error.message}\n\n请运行 npm run check 检查环境。`,
+        buttons: canRetry ? ['使用内置隔离环境', '取消'] : ['确定'],
+        defaultId: 0, cancelId: canRetry ? 1 : 0, noLink: true,
+      });
+      if (!canRetry || response !== 0) return;
+      // Only switch after the user explicitly chooses the recovery button.
+      base = isolatedLaunchEnv(base);
+    }
+  }
+}
+
 function createWindow() {
   windowRef = new BrowserWindow({
     width: 1440,
@@ -346,15 +364,7 @@ function createWindow() {
   windowRef.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   windowRef.webContents.on('will-navigate', (event) => event.preventDefault());
   windowRef.webContents.once('did-finish-load', () => {
-    startNeovim().catch(async (error) => {
-      send('nvim:status', { level: 'error', message: error.message });
-      await dialog.showMessageBox(windowRef, {
-        type: 'error',
-        title: 'Neovim 启动失败',
-        message: '无法启动嵌入式 Neovim',
-        detail: `${error.message}\n\n请运行 npm run check 检查环境。`,
-      });
-    });
+    startWithErrorDialog().catch(error => send('nvim:status', { level: 'error', message: error.message }));
   });
   windowRef.on('closed', () => { windowRef = null; });
 }

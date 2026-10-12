@@ -1,31 +1,11 @@
 @echo off
 setlocal
-cd /d "%~dp0"
-
-where node >nul 2>nul
-if errorlevel 1 (
-  echo Node.js 22.12 or newer is required.
-  pause
-  exit /b 1
-)
-
-if not exist "node_modules\electron" (
-  echo Installing npm dependencies...
-  call npm install
-  if errorlevel 1 goto :failed
-)
-
-if not exist "vendor\nvim\nvim-win64\bin\nvim.exe" (
-  echo Installing portable Neovim...
-  powershell.exe -NoProfile -ExecutionPolicy Bypass -File "scripts\install-nvim.ps1"
-  if errorlevel 1 goto :failed
-)
-
-call npm start -- %*
+rem The default shortcut always uses the bundled, isolated environment.
+rem Use npm start for advanced environment overrides.
+set "LAZYWEB_PROFILE=lazyvim"
+set "LAZYWEB_BACKEND=native"
+set "LAZYWEB_NVIM="
+set "LAZYWEB_NVIM_ARGS_JSON="
+set "LAZYWEB_WSL_DISTRO="
+call "%~dp0scripts\start-demo.cmd" %*
 exit /b %errorlevel%
-
-:failed
-echo.
-echo Setup failed. Run "npm run check" for diagnostics.
-pause
-exit /b 1

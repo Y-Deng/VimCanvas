@@ -1,8 +1,8 @@
-LazyWeb 0.3.0 — 版本备份与恢复
+LazyWeb 0.3.1 — 版本备份与恢复
 
-当前版本（2026-10-11）
-0.3.0 包含 v0.2.4 的渲染缓存、光标闪烁修复、本地图片，以及新增的可插拔预览
-接口、LaTeX 数学/图片原位预览、section 等结构标题加粗和分级显示。
+当前版本（2026-10-12）
+0.3.1 在 v0.3.0 可插拔 Markdown/LaTeX 预览基础上，增加默认完全隔离启动、
+系统模式手动入口及启动失败时显式切换内置环境的恢复流程。
 这是开发者 Alpha 源码快照，不是独立安装包或稳定发行版。
 IMAGE_SUPPORT.txt 与 PERFORMANCE_RESULTS.txt 保留各实现阶段的验证边界；
 其中“未提交/未推送”等措辞是当时的状态，不代表后续备份操作的结果。
@@ -38,7 +38,14 @@ Windows 恢复（在仓库根目录，用 PowerShell 执行）
    在正常桌面环境执行 npm run test:gui、npm run test:lazyvim、
    npm run test:images-gui、npm run test:latex-gui 检查实际解码、渲染与编辑交互。
    启动 LaTeX 示例：START_LATEX_DEMO.cmd，或 npm start -- examples/welcome.tex。
-   新机器恢复未在本次备份中完成全套实机验证，不保证未安装的系统依赖自动补齐。
+    新机器恢复未在本次备份中完成全套实机验证，不保证未安装的系统依赖自动补齐。
+
+隔离启动（从 v0.3.1 纳入标签与备份）
+默认必须存在项目内 Neovim 和 vendor/lazyvim/config/nvim/init.lua；缺失时不会加载宿主配置。
+诊断与验证：npm run check、npm run test:isolation、npm run test:startup。
+手动使用系统程序/配置：START_SYSTEM_NVIM.cmd，或设置 LAZYWEB_PROFILE=user。
+WSL 同样必须显式选择 LAZYWEB_PROFILE=user，当前没有 WSL 隔离运行时。
+LAZYWEB_NVIM 仅指定程序，默认配置仍然隔离；系统模式启用后可能按宿主配置更新其插件。
 
 后续更新配置
 如果修改了 vendor/lazyvim/config/nvim，需同步 config/lazyvim（不要复制 .git），
@@ -46,22 +53,22 @@ Windows 恢复（在仓库根目录，用 PowerShell 执行）
 Git 提交不会自动包含 vendor 下的修改。
 
 Git 备份
-main 为开发分支，v0.3.0 标记当前备份版本；v0.2.1、v0.2.4 标签保持不变。
+main 为开发分支，v0.3.1 标记当前备份版本；历史标签保持不变。
 本地备份在项目旁的 outputs 目录，不提交到 Git 仓库中：
-  lazyweb-v0.3.0.bundle       完整本地 Git 历史、main 与标签
-  lazyweb-v0.3.0-source.zip   v0.3.0 的源码/配置快照（不含 .git 历史）
-  lazyweb-v0.3.0-backup.txt   提交号、SHA-256、验证与远程同步状态
-原有 v0.2.1、v0.2.4 备份保持不变。可恢复备份不等于可直接运行的安装包。
+  lazyweb-v0.3.1.bundle       完整本地 Git 历史、main 与标签
+  lazyweb-v0.3.1-source.zip   v0.3.1 的源码/配置快照（不含 .git 历史）
+  lazyweb-v0.3.1-backup.txt   提交号、SHA-256、验证与远程同步状态
+原有备份保持不变。可恢复备份不等于可直接运行的安装包。
 
 Git bundle 可用 git clone <bundle文件路径> <新的空目录> 恢复本地源码和标签。
 恢复示例（在包含 bundle 的目录中）：
-  git bundle verify .\lazyweb-v0.3.0.bundle
-  git clone .\lazyweb-v0.3.0.bundle .\lazyweb-restored
-  git -C .\lazyweb-restored switch -c restore-v0.3.0 v0.3.0
+  git bundle verify .\lazyweb-v0.3.1.bundle
+  git clone .\lazyweb-v0.3.1.bundle .\lazyweb-restored
+  git -C .\lazyweb-restored switch -c restore-v0.3.1 v0.3.1
 bundle 克隆后的 origin 指向本地 bundle；如需连接 GitHub，执行：
   git -C .\lazyweb-restored remote set-url origin https://github.com/Y-Deng/Vim_GUI.git
 
 仅当确认远程仓库仍为 PRIVATE 时，执行普通推送（不使用 force）：
-  git push --atomic -u origin main v0.3.0
+  git push --atomic -u origin main v0.3.1
 若远程已有不同提交导致拒绝，应先检查差异，不能强制覆盖。
 GitHub 远程地址、私密属性与提交校验结果，以最终交付信息为准。

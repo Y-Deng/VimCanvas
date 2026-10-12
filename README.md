@@ -1,8 +1,14 @@
-# LazyWeb GUI Demo 0.3.0
+# LazyWeb GUI Demo 0.3.1
 
 这是一个可运行的垂直切片：**真实 Neovim/LazyVim 负责编辑语义，Electron + Canvas 负责字符网格，浏览器 DOM 把 Markdown 或 LaTeX 公式/图片直接渲染到对应源码行上**。
 
 它不是 Monaco/CodeMirror 加 Vim 键位模拟。画面来自 Neovim UI protocol 的 `ext_linegrid`，键盘和鼠标事件会回送给同一个 `nvim --embed` 进程。光标在 Normal、Insert 或 Replace 模式进入富内容块时，该块会隐藏 Web 覆盖层并显示未 conceal 的原始源码；光标移出后恢复行内渲染。
+
+## 0.3.1 隔离启动与启动恢复
+
+默认仅使用项目内 Neovim 与隔离的 LazyVim 配置，不回退到宿主配置。`START_DEMO.cmd` 清除影响启动的遗留环境覆盖；高级用户可显式选择 `START_SYSTEM_NVIM.cmd` 使用宿主程序/配置。系统程序不存在时，错误对话框提供“使用内置隔离环境”，只有用户选择后才重试。
+
+验证：`npm run check`、`npm run test:isolation`、`npm run test:startup`。启动测试包括真实 Windows 启动脚本、嵌入式 Neovim 和隔离配置；Electron 窗口使用测试替身，不等同于桌面视觉验收。
 
 ## 0.3.0 LaTeX 原位预览与可插拔格式
 
@@ -64,7 +70,7 @@
 
 本轮已完成缓存、绘制状态机和真实 Neovim 协议测试；自动化环境无法启动 Electron，因此 **0.2.2 的桌面像素级和 LazyVim GUI 全流程回归仍待在正常桌面执行**。用户已确认桌面启动器可以正常打开。耗时数据及验证边界见 [PERFORMANCE_RESULTS.txt](PERFORMANCE_RESULTS.txt)。
 
-保存未写入的内容后关闭旧窗口，再运行 `START_DEMO.cmd`，顶栏应显示 `DEMO 0.3.0`。单实例保护会激活旧窗口；不重启不会替换已加载的渲染代码。
+保存未写入的内容后关闭旧窗口，再运行 `START_DEMO.cmd`，顶栏应显示 `DEMO 0.3.1`。单实例保护会激活旧窗口；不重启不会替换已加载的渲染代码。
 
 ## 编辑方式
 
@@ -88,6 +94,10 @@
 3. 将 Electron 运行时缓存到项目自己的 `vendor/electron-cache`；
 4. 打开 `examples/welcome.md`。
 
+默认严格使用项目内 Neovim 和隔离 LazyVim。首次从 Git 克隆后，须先按 `BACKUP_RESTORE.txt` 恢复配置和插件；缺少配置会显示修复命令，缺少运行时会提示安装，不会自动回退到系统 Neovim 或用户配置。`npm run check` 与 GUI 使用同一套选择逻辑，显式指定的程序不可用时也不会换用其他程序。
+
+`START_DEMO.cmd` 和 `START_LATEX_DEMO.cmd` 固定选择内置隔离环境，并在本次启动内清除旧的后端、可执行文件和额外启动参数覆盖。它们不受终端中遗留的 `LAZYWEB_PROFILE=user` 等设置影响。高级环境变量配置请直接用 `npm start`；系统模式专用入口为 `START_SYSTEM_NVIM.cmd`。
+
 命令行启动：
 
 ```powershell
@@ -104,7 +114,7 @@ npm start -- C:\path\to\notes.md
 
 ## 已安装的 LazyVim
 
-本项目已安装真实 **LazyVim 16.0.1**（32 个锁定插件），Windows 本机启动默认加载此配置。底栏连接信息会显示 `[lazyvim]`。安装使用 [官方 starter](https://github.com/LazyVim/starter)，未改动 `%LOCALAPPDATA%\nvim` 或系统 PATH。
+本项目已安装真实 **LazyVim 16.0.1**（32 个锁定插件），Windows 本机启动默认加载此配置。底栏连接信息会显示 `[lazyvim · 隔离环境]`。安装使用 [官方 starter](https://github.com/LazyVim/starter)，未改动 `%LOCALAPPDATA%\nvim` 或系统 PATH。
 
 - 配置：`vendor/lazyvim/config/nvim`；插件：`vendor/lazyvim/data/nvim-data/lazy`。
 - `lazy-lock.json` 固定本轮验证的插件提交；不要在回归前无差别升级全部插件。
@@ -118,20 +128,32 @@ npm start -- C:\path\to\notes.md
 
 普通分屏或插件菜单出现时 Web 覆盖层仍会暂时隐藏，显示 Neovim 原生网格，避免遮住菜单。禅模式的父窗口和背景层不再触发此回退；但位于禅窗口上方的 which-key、补全、通知等仍受遮挡保护。这不是通用多窗口富文本合成。
 
-切换配置：
+默认隔离策略：
+
+- 配置、数据、插件、状态和缓存保留在 `vendor/lazyvim`；`NVIM_APPNAME=nvim` 是此私有 XDG 根目录内的子目录名，不会因此访问系统的 `nvim` 目录。
+- 清除子进程继承的 `VIM`、`VIMRUNTIME`、`VIMINIT`、`EXINIT`、`MYVIMRC`、Lua 搜索/初始化变量、日志/远程插件路径，并覆盖 XDG 目录及 `NVIM_APPNAME`；`XDG_CONFIG_DIRS`/`XDG_DATA_DIRS` 也指向隔离目录，防止加载系统级配置或插件。
+- 使用绝对路径指定项目 `init.lua`；项目配置缺失时停止启动。恢复命令不会覆盖已有的不同配置。
+- `clean` 排查模式使用独立的 `vendor/clean` 状态和缓存；所有模式都清除从父 Neovim 继承的 RPC 地址。
+- 这是 Neovim 配置与运行数据隔离，不是文件系统沙箱。打开的文档、用户显式执行的命令以及 Git 等工具仍可访问系统；`user` 模式按用户配置正常加载和更新插件。
+
+高级选项：双击 `START_SYSTEM_NVIM.cmd`，或在 PowerShell 手动切换配置（先关闭已有 Demo 窗口，单实例保护不会重启已运行的后端）：
 
 ```powershell
-$env:LAZYWEB_PROFILE = "lazyvim" # 项目内配置（安装后默认）
-# $env:LAZYWEB_PROFILE = "user"  # 使用你自己的标准 Neovim 配置
-# $env:LAZYWEB_PROFILE = "clean" # 无插件，排查 GUI 基础问题
+$env:LAZYWEB_PROFILE = "lazyvim" # 默认：项目内 Neovim + 隔离配置
+# $env:LAZYWEB_PROFILE = "user"  # 手动启用：PATH 中的 Neovim + 宿主机配置
+# $env:LAZYWEB_PROFILE = "clean" # 项目内 Neovim + 独立无插件排查环境
 npm start
 ```
+
+`user` 模式底栏显示 `[user · 宿主机配置]`，需要系统 PATH 中确有 Neovim，或用 `LAZYWEB_NVIM` 明确指定。该模式不下载项目内 Neovim，也不注入项目插件/工具目录。`START_SYSTEM_NVIM.cmd` 的选择仅对本次启动有效；PowerShell 中设置的变量则在当前终端保留。恢复默认可运行 `Remove-Item Env:LAZYWEB_PROFILE, Env:LAZYWEB_BACKEND, Env:LAZYWEB_NVIM -ErrorAction SilentlyContinue` 后重新启动。
+
+如果看到 `spawn nvim.exe ENOENT`，说明所选系统程序无法启动，不代表项目内 Neovim 缺失。错误提示会说明当前模式和程序路径；可点“使用内置隔离环境”重新连接，或关闭窗口后使用 `START_DEMO.cmd`。选择“取消”不会自动切换环境。
 
 命令行维护同一个隔离环境：`npm run lazyvim -- --headless "+Lazy! restore" +qa`；`npm run lazyvim -- --headless "+checkhealth lazyvim" +qa`。
 
 当前 Demo 默认向 Neovim 传递 `-n`，不创建交换文件，避免嵌入式进程异常退出后下次启动被 `E325` 恢复提示占满。`:w` 保存文件不受影响；如果希望启用 Neovim 原生 swap 恢复，可在启动前设置 `$env:LAZYWEB_USE_SWAP = "1"`。正式版本应由 GUI 提供独立的崩溃恢复界面。
 
-指定另一个 Neovim：
+显式指定另一个 Neovim 可执行程序（仅更换程序，默认仍使用项目隔离配置；设置 `LAZYWEB_PROFILE=user` 才加载宿主配置）：
 
 ```powershell
 $env:LAZYWEB_NVIM = "C:\tools\nvim\bin\nvim.exe"
@@ -142,14 +164,15 @@ npm start -- C:\path\to\file.md
 
 ```powershell
 $env:LAZYWEB_BACKEND = "wsl"
+$env:LAZYWEB_PROFILE = "user" # 必须明确同意加载 WSL 用户配置
 $env:LAZYWEB_WSL_DISTRO = "Ubuntu"
 $env:LAZYWEB_NVIM = "nvim"
 npm start -- C:\path\to\file.md
 ```
 
-WSL 模式会用 `wsl.exe --exec nvim --embed` 连接标准输入输出，并把 `C:\...` 文件路径转换为 `/mnt/c/...`。如果 WSL 中的 Neovim 不在 PATH，可把 `LAZYWEB_NVIM` 设为其 Linux 绝对路径。WSL 使用它自己的用户配置；本次 Windows 项目内的安装不会自动安装到 WSL。
+WSL 模式会用 `wsl.exe --exec nvim --embed` 连接标准输入输出，并把 `C:\...` 文件路径转换为 `/mnt/c/...`。如果 WSL 中的 Neovim 不在 PATH，可把 `LAZYWEB_NVIM` 设为其 Linux 绝对路径。WSL 使用它自己的用户配置；当前没有 WSL 隔离运行时，未显式设置 `LAZYWEB_PROFILE=user` 会拒绝启动。本次 Windows 项目内的安装不会自动安装到 WSL。
 
-传递额外 Neovim 参数时使用 JSON 数组，避免 shell 字符串解析：
+传递额外 Neovim 参数时使用 JSON 字符串数组。它属于高级覆盖入口，`-u`、`--cmd` 等可以改变上述配置行为，仅在有意覆盖默认值时使用：
 
 ```powershell
 $env:LAZYWEB_NVIM_ARGS_JSON = '["--clean"]'
@@ -186,7 +209,7 @@ npm start
 
 ## 版本备份与恢复
 
-`v0.3.0` 为开发者 Alpha 备份快照，包含可插拔预览、LaTeX 公式/图片及结构标题。它不是安装包或通过完整 GUI 验收的稳定版；`v0.2.1`、`v0.2.4` 历史标签和备份保留。备份不自动保证 GitHub 同步，具体提交、校验值与上传结果以项目旁的 `lazyweb-v0.3.0-backup.txt` 为准。
+`v0.3.1` 为加入隔离启动和启动恢复的开发者 Alpha 备份快照。它不是安装包或通过完整 GUI 验收的稳定版；历史标签和备份保留。备份不自动保证 GitHub 同步，具体提交、校验值与上传结果以项目旁的 `lazyweb-v0.3.1-backup.txt` 为准。
 
 源码仓库保留 `config/lazyvim` 配置快照和插件锁文件；运行环境仍使用 `vendor/lazyvim/config/nvim`。`vendor`、`node_modules`、缓存和编译产物不纳入 Git。新机器恢复步骤见 [BACKUP_RESTORE.txt](BACKUP_RESTORE.txt)，已有配置不会被恢复脚本覆盖。修改运行配置后，请同步配置快照并执行 `node scripts/restore-lazyvim-config.cjs --check`，再提交备份。
 
@@ -195,6 +218,8 @@ npm start
 ```powershell
 npm run build
 npm run check
+npm run test:isolation
+npm run test:startup
 npm run test:protocol
 npm run test:preview
 npm run test:inline
@@ -208,6 +233,10 @@ npm run test:performance
 ```
 
 `test:gui` 打开独立测试窗口，用真实键盘事件驱动 Electron → IPC → Neovim，再检查缓冲区和界面；只编辑测试副本，不修改示例文件。覆盖进入源码、公式/Mermaid、模式切换、换行与撤销、Visual、命令行、分屏回退、窄窗口软换行、中文文本提交、`:w`、取消关闭、保存退出。输出报告和截图默认在工作区 `work/lazyweb-qa`，可以用 `LAZYWEB_QA_OUTPUT` 指定其他目录。中文提交测试不等同于覆盖所有系统输入法候选窗行为。
+
+`test:isolation` 在项目 `work` 下构造模拟宿主配置，验证缺失时停止启动、显式系统/WSL 选择和环境变量清理；用真实 Neovim 检查默认/clean 的配置、数据、缓存、日志、运行时/插件搜索目录，以及显式 user 模式确实加载模拟宿主配置。测试不读取或修改真实宿主 Neovim 配置。
+
+`test:startup` 在 Windows 实际执行三个 `.cmd` 入口的测试副本，检查继承旧设置时的模式选择。另用 Electron 外壳替身执行生产 `main.cjs`，验证系统程序缺失后的取消，以及用户选择恢复后加载真实内置 Neovim/LazyVim；不等同于原生窗口视觉验收。
 
 `test:gui` 固定使用无插件配置；`test:lazyvim` 使用真实 LazyVim，独立测试 which-key、Snacks 搜索与 Explorer、Lua LSP、Blink、Noice、Lazy 管理器和 Markdown 富渲染。也覆盖禅模式进出、点击公式显示源码、插入/撤销、上层菜单遮挡保护和窄窗口缩放。结果见 `LAZYVIM_COMPATIBILITY.txt` 和 `qa-lazyvim`。所有测试编辑仅限工作区副本。
 
