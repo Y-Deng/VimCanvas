@@ -1,0 +1,200 @@
+{
+  "version": "1.0.0-rc.1",
+  "backend": {
+    "version": "1.0.0-rc.1",
+    "timestamp": "2026-10-12T13:02:18.952Z",
+    "results": [
+      {
+        "script": "backend-isolation-smoke",
+        "passed": true,
+        "status": 0,
+        "ms": 667
+      },
+      {
+        "script": "startup-smoke",
+        "passed": true,
+        "status": 0,
+        "ms": 2525
+      },
+      {
+        "script": "ui-zoom-smoke",
+        "passed": true,
+        "status": 0,
+        "ms": 81
+      },
+      {
+        "script": "display-settings-smoke",
+        "passed": true,
+        "status": 0,
+        "ms": 89
+      },
+      {
+        "script": "protocol-smoke",
+        "passed": true,
+        "status": 0,
+        "ms": 1513
+      },
+      {
+        "script": "preview-smoke",
+        "passed": true,
+        "status": 0,
+        "ms": 122
+      },
+      {
+        "script": "inline-smoke",
+        "passed": true,
+        "status": 0,
+        "ms": 123
+      },
+      {
+        "script": "markdown-protocol-smoke",
+        "passed": true,
+        "status": 0,
+        "ms": 3815
+      },
+      {
+        "script": "render-cache-smoke",
+        "passed": true,
+        "status": 0,
+        "ms": 992
+      },
+      {
+        "script": "renderer-state-smoke",
+        "passed": true,
+        "status": 0,
+        "ms": 185
+      },
+      {
+        "script": "navigation-smoke",
+        "passed": true,
+        "status": 0,
+        "ms": 7379
+      },
+      {
+        "script": "gui-harness-smoke",
+        "passed": true,
+        "status": 0,
+        "ms": 106
+      },
+      {
+        "script": "image-smoke",
+        "passed": true,
+        "status": 0,
+        "ms": 122
+      },
+      {
+        "script": "image-protocol-smoke",
+        "passed": true,
+        "status": 0,
+        "ms": 1100
+      },
+      {
+        "script": "latex-preview-smoke",
+        "passed": true,
+        "status": 0,
+        "ms": 158
+      },
+      {
+        "script": "latex-protocol-smoke",
+        "passed": true,
+        "status": 0,
+        "ms": 1310
+      },
+      {
+        "script": "desktop-smoke",
+        "passed": true,
+        "status": 0,
+        "ms": 2270
+      },
+      {
+        "script": "rpc-lifecycle-smoke",
+        "passed": true,
+        "status": 0,
+        "ms": 2299
+      }
+    ]
+  },
+  "desktop": {
+    "runId": "7f0229a9-68c5-4d3a-93c5-db68bd6ee8cb",
+    "started": "2026-10-12T12:59:46.084Z",
+    "timestamp": "2026-10-12T13:00:31.666Z",
+    "expected": 8,
+    "passed": true,
+    "results": [
+      {
+        "script": "performance-gui",
+        "passed": true,
+        "status": 0,
+        "reason": "completed"
+      },
+      {
+        "script": "gui-smoke",
+        "passed": true,
+        "status": 0,
+        "reason": "completed"
+      },
+      {
+        "script": "image-gui-smoke",
+        "passed": true,
+        "status": 0,
+        "reason": "completed"
+      },
+      {
+        "script": "latex-gui-smoke",
+        "passed": true,
+        "status": 0,
+        "reason": "completed"
+      },
+      {
+        "script": "ui-zoom-gui-smoke",
+        "passed": true,
+        "status": 0,
+        "reason": "completed"
+      },
+      {
+        "script": "settings-gui-smoke",
+        "passed": true,
+        "status": 0,
+        "reason": "completed"
+      },
+      {
+        "script": "desktop-gui-smoke",
+        "passed": true,
+        "status": 0,
+        "reason": "completed"
+      },
+      {
+        "script": "lazyvim-gui-smoke",
+        "passed": true,
+        "status": 0,
+        "reason": "completed"
+      }
+    ]
+  },
+  "navigation": {
+    "textPayloads": 0,
+    "textBytes": 0,
+    "snapshots": 30,
+    "glyphCalls": 2430,
+    "backgroundCalls": 14340,
+    "addedBlocks": 30,
+    "errors": [],
+    "renderer": {
+      "paintFrames": 60,
+      "fullPaints": 0,
+      "paintedRows": 90,
+      "htmlRenders": 0,
+      "domCreates": 0,
+      "mermaidRenders": 0,
+      "paintMs": 6.699999809265137,
+      "parses": 0
+    },
+    "grid": "158 × 40",
+    "version": "1.0.0-rc.1",
+    "lines": 11801,
+    "moves": 30,
+    "elapsedIncludingFixedWaitsMs": 5137,
+    "note": "Real GUI operation counts after warm-up; elapsed includes frame synchronization and fixed waits, NOT input latency or FPS."
+  },
+  "note": "Local Windows validation only. Does not cover clean-machine installer, real IME, mixed-DPI or stable release gates."
+}

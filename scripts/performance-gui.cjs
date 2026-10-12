@@ -1,4 +1,5 @@
 'use strict';
+const guiResult = require('./gui-test-result.cjs');
 
 // Compare unchanged-buffer navigation on real Electron + Neovim, using copies.
 const { app } = require('electron');
@@ -14,8 +15,9 @@ fs.writeFileSync(fixture, example.repeat(Number(process.env.LAZYWEB_BENCH_COPIES
 process.env.LAZYWEB_PROFILE = 'clean';
 process.env.LAZYWEB_START_FILE = fixture;
 process.env.LAZYWEB_TEST_MODE = '1';
-app.setPath('userData', path.join(output, 'profile'));
+app.setPath('userData', guiResult.freshProfile(output));
 let done = false;
+let targetLine = null;
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function run(win) {
@@ -33,7 +35,7 @@ async function run(win) {
     window.addEventListener('error', e => window.__perf.errors.push(e.message));
     window.addEventListener('unhandledrejection', e => window.__perf.errors.push(String(e.reason)));
     window.lazyweb.onBuffer(b => {
-      window.__perfBuffer = { ...window.__perfBuffer, ...b };
+      window.__perfBuffer = window.__lazywebTest.buffer();
       window.__perf.snapshots++;
       if (typeof b.text === 'string') { window.__perf.textPayloads++; window.__perf.textBytes += new TextEncoder().encode(b.text).length; }
     });
@@ -50,22 +52,31 @@ async function run(win) {
   `);
   await wait(`window.__perfBuffer?.text && document.querySelector('.inline-mermaid svg text')`);
   const nvim = require('../main.cjs').getNvimForTest();
+  const sourceIsExposed = line => `![...document.querySelectorAll('.inline-block')].some(e => +e.dataset.startLine <= ${line} && +e.dataset.endLine >= ${line})`;
+  const moveAndSettle = async line => {
+    targetLine = line;
+    await nvim.request('nvim_win_set_cursor', [0, [line, 0]]);
+    // An IPC callback is not a completed animation frame. Inactive Chromium
+    // windows may throttle rAF, so 100 ms after receipt is not a paint barrier.
+    await wait(`(() => { const p = window.__lazywebTest.presentation();
+      return p.sourceCursorLine === ${line - 1} && p.bufferCursorLine === ${line - 1}
+        && !p.layoutPending && !p.redrawIncomplete && !p.framePending && !p.inlinePending;
+    })()`, 8000);
+    assert(await evaluate(sourceIsExposed(line)), 'preview covers cursor after completed frame: L' + line);
+    // Counts after a fixed quiet period, not a latency measurement.
+    await delay(100);
+    assert(await evaluate(sourceIsExposed(line)), 'preview reappeared over cursor: L' + line);
+  };
   await nvim.request('nvim_command', ['normal! ggzt']);
   await delay(500);
   for (const line of [3, 5, 7, 9, 17, 19]) {
-    await nvim.request('nvim_win_set_cursor', [0, [line, 0]]);
-    await wait(`window.__perfBuffer.cursorLine === ${line - 1}`);
-    await delay(100);
+    await moveAndSettle(line);
   }
   await evaluate(`for (const key of Object.keys(window.__perf)) if (key !== 'errors') window.__perf[key] = 0; window.__lazywebTest?.resetMetrics();`);
   const started = Date.now();
   const moves = Array.from({ length: 30 }, (_, i) => [3, 5, 7, 9, 17, 19][i % 6]);
   for (const line of moves) {
-    await nvim.request('nvim_win_set_cursor', [0, [line, 0]]);
-    await wait(`window.__perfBuffer.cursorLine === ${line - 1}`);
-    // Fixed quiet period makes baseline/optimized counters comparable; not an input-latency test.
-    await delay(100);
-    assert(await evaluate(`![...document.querySelectorAll('.inline-block')].some(e => +e.dataset.startLine <= ${line} && +e.dataset.endLine >= ${line})`));
+    await moveAndSettle(line);
   }
   const result = await evaluate(`({ ...window.__perf, renderer: window.__lazywebTest?.metrics(), grid: document.querySelector('#grid-status').textContent })`);
   assert.deepEqual(result.errors, []);
@@ -79,21 +90,31 @@ async function run(win) {
   result.lines = fs.readFileSync(fixture, 'utf8').split('\n').length;
   result.moves = moves.length;
   result.elapsedIncludingFixedWaitsMs = Date.now() - started;
-  result.note = 'Real GUI operation counts after warm-up; elapsed includes fixed waits and is NOT input latency or FPS.';
+  result.note = 'Real GUI operation counts after warm-up; elapsed includes frame synchronization and fixed waits, NOT input latency or FPS.';
   fs.writeFileSync(path.join(output, 'performance.json'), JSON.stringify(result, null, 2));
   fs.writeFileSync(path.join(output, 'navigation.png'), (await win.webContents.capturePage()).toPNG());
   console.log(JSON.stringify(result));
+  guiResult.pass();
   done = true;
   await nvim.request('nvim_command', ['qa!']).catch(() => {});
 }
 
 app.on('browser-window-created', (_event, win) => {
-  win.webContents.once('did-finish-load', () => run(win).catch(error => {
+  win.webContents.once('did-finish-load', () => run(win).catch(async error => {
     console.error(error.stack);
     fs.writeFileSync(path.join(output, 'failure.txt'), String(error.stack));
+    try {
+      const diagnostic = await win.webContents.executeJavaScript(`({ presentation: window.__lazywebTest?.presentation(),
+        buffer: (() => { const b = window.__lazywebTest?.buffer(); return b && { cursorLine: b.cursorLine,
+          uiRevision: b.uiRevision, viewport: b.viewport, inlineAllowed: b.inlineAllowed }; })(),
+        metrics: window.__lazywebTest?.metrics(), errors: window.__perf?.errors,
+        overlays: [...document.querySelectorAll('.inline-block')].map(e => ({...e.dataset})) })`);
+      fs.writeFileSync(path.join(output, 'failure-state.json'), JSON.stringify({ targetLine, ...diagnostic }, null, 2));
+      fs.writeFileSync(path.join(output, 'failure.png'), (await win.webContents.capturePage()).toPNG());
+    } catch {}
     done = true;
-    app.exit(1);
+    guiResult.fail(error);
   }));
 });
-setTimeout(() => { if (!done) app.exit(1); }, 60000).unref();
+setTimeout(() => { if (!done) guiResult.fail(new Error('Performance GUI overall timeout')); }, 150000).unref();
 require('../main.cjs');

@@ -12,7 +12,7 @@ const inline = require('../src/inline-blocks.cjs');
 const { createPreviewRegistry } = require('../src/preview-providers.cjs');
 const displaySettings = require('../src/display-settings.cjs');
 
-async function run() {
+async function createRendererHarness({ realTimers = false } = {}) {
   const { marked } = await import('marked');
   const { default: markedKatex } = await import('marked-katex-extension');
   class Element {
@@ -69,12 +69,22 @@ async function run() {
     InlineDocumentCache,BufferSnapshotStore,...inline,...displaySettings,
     setTimeout(fn){const id=++timerId;timers.set(id,fn);return id;},clearTimeout(id){timers.delete(id);},
     requestAnimationFrame(fn){frames.push(fn);return frames.length;},ResizeObserver:class{observe(){}}};
+  if (realTimers) Object.assign(sandbox, { setTimeout, clearTimeout });
   const source=fs.readFileSync(path.join(__dirname,'../src/renderer.js'),'utf8');
   vm.runInNewContext(source.slice(source.indexOf('marked.use(')),sandbox,{filename:'renderer.js'});
   const tick=async()=>{await Promise.resolve();await Promise.resolve();while(frames.length)frames.shift()();};
   const redraw=events=>callbacks.redraw(events);
   const hook=window.__lazywebTest;
   await tick();
+  return { document, window, canvas, shell, rowCommands, callbacks, diagramJobs,
+    timers, windowEvents, mouseEvents, resizeRequests, testRegistry, tick, redraw, hook,
+    getRefreshes: () => refreshes };
+}
+
+async function run() {
+  const { document, window, canvas, shell, rowCommands, callbacks, diagramJobs,
+    timers, windowEvents, mouseEvents, resizeRequests, testRegistry, tick, redraw, hook,
+    getRefreshes } = await createRendererHarness();
   const originalSettings=hook.displaySettings();
   const resizeCount=resizeRequests.length;
   hook.applyDisplaySettings({editorFontFamily:'Consolas',editorFontSize:18,editorLineHeight:25,
@@ -199,7 +209,7 @@ async function run() {
   assert.equal(overlay.children.length,0);
   callbacks.buffer({...snapshot,changedtick:2,text:undefined,viewport:{...snapshot.viewport,leftColumn:20,width:60}});await tick();
   assert(overlay.children.every(e=>e.style.left==='180px' && e.style.width==='540px'));
-  callbacks.buffer({...snapshot,bufferId:2,text:undefined});await tick();assert.equal(refreshes,1);
+  callbacks.buffer({...snapshot,bufferId:2,text:undefined});await tick();assert.equal(getRefreshes(),1);
   callbacks.buffer({...snapshot,bufferId:2,text:'',lineLayout:[]});await tick();assert.equal(overlay.children.length,0);
   console.log('PASS metadata snapshot retention, stable DOM identity, edits, late Mermaid completion, float/Zen geometry and buffer switch');
   const imageJobs=[], plans=[];
@@ -374,4 +384,5 @@ async function run() {
   console.log('PASS transient parse failure retries identical buffer/tick and clears preview error without overwriting connection state');
   console.log('NOTE test doubles validate commands/state only; real-browser pixel equality remains a separate GUI test.');
 }
-run().catch(error=>{console.error(error);process.exitCode=1;});
+module.exports.createRendererHarness = createRendererHarness;
+if (require.main === module) run().catch(error=>{console.error(error);process.exitCode=1;});

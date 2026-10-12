@@ -1,6 +1,6 @@
 'use strict';
 
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const listeners = new Map();
 
@@ -16,6 +16,11 @@ function subscribe(channel, callback) {
 }
 
 contextBridge.exposeInMainWorld('lazyweb', Object.freeze({
+  desktop: (action, payload) => ipcRenderer.invoke('desktop:action', action, payload),
+  openDroppedFiles: files => ipcRenderer.invoke('desktop:action', 'open-paths', Array.from(files).map(file => webUtils.getPathForFile(file)).filter(Boolean)),
+  onDesktopState: callback => subscribe('desktop:state', callback),
+  onBackendReset: callback => subscribe('desktop:reset', callback),
+  onImagesChanged: callback => subscribe('desktop:invalidate-images', callback),
   testMode: process.env.LAZYWEB_TEST_MODE === '1',
   input: (keys) => ipcRenderer.send('nvim:input', String(keys)),
   resize: (columns, rows) => ipcRenderer.send('nvim:resize', { columns, rows }),

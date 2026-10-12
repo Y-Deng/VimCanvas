@@ -1,0 +1,71 @@
+LazyWeb 1.0.0-rc.1 validation - 2026-10-12
+
+Status: Windows x64 release candidate, NOT stable v1.0.
+
+Implemented:
+- Native file/folder dialogs, recent entries, new/save/save-as/save-all,
+  rename without target overwrite, confirmed system recycle-bin operation.
+- Command-line/second-instance opening, file drop, system clipboard adapter.
+- Atomic local multi-buffer recovery, unnamed-buffer save cancellation,
+  reconnect, versioned writable packaged runtime and preserved configuration.
+- Incremental line transport, conservative paragraph parsing fast path,
+  image-change invalidation, font/preview preferences and persisted zoom.
+- Versioned preview protocol, diagnostic report, logs, offline packaging,
+  exact npm/plugin pins, runtime file hashes and third-party notices.
+
+Evidence:
+- npm test: 18 suites passed, including real Neovim and LazyVim integration.
+- RPC lifecycle: deterministic initial-handshake EPIPE plus 12 real Neovim
+  normal-exit/crash/kill cycles, 25 concurrent requests each; callers settle,
+  stale calls/clipboard replies do not write, late replies do not corrupt RPC.
+- Production startup harness: real LazyVim snippet Select/Normal transitions
+  publish current modes with a completed native UI frame.
+- User-run Electron suites record unique per-run completion receipts in
+  work/gui-suite-runs. Read work/gui-suite-report.json for the latest run.
+  Process exit status alone is NOT a pass; fatal errors invalidate a receipt.
+- Desktop run 7f0229a9-68c5-4d3a-93c5-db68bd6ee8cb completed at
+  2026-10-12T13:00:31Z: ALL 8/8 PASSED. Editing, images, LaTeX, zoom,
+  settings, file/clipboard/backend-crash recovery, LazyVim (Zen, Explorer,
+  Noice, real LSP completion and snippet Select/Normal), and navigation.
+- Each GUI suite now uses a fresh profile; old recovery files are retained.
+  The reported recovery popup came from the previous LazyVim QA completion.lua,
+  not a user document. Unexpected native dialogs now fail with a receipt.
+- Real production main/Neovim/renderer state-pipeline regression passed 30
+  moves in an 11,801-line fixture: zero full-text payloads, new DOM nodes,
+  reparses or Mermaid renders after warm-up. DOM/Canvas doubles, not pixels.
+- GUI navigation now waits for accepted cursor state and a completed frame,
+  retains the no-cover assertion, and saves state/screenshot on failure.
+  Actual Chromium run: 30 moves, 11,801 lines, zero full-text payloads,
+  reparses, new DOM nodes or Mermaid renders after warm-up. Existing nodes
+  reattach when leaving source blocks. Fixed waits are NOT latency/FPS data.
+- The Zen click test waits for rich content to return after transient Snacks
+  notifications. The application still uses native-source fallback for popups.
+- Packaged Neovim/LazyVim startup and SHA-256 verification passed for 8,551
+  runtime files; 25 packaged app sources match the current working source.
+  ZIP archive integrity passed. Rerun npm run test:release after any rebuild.
+  This is not a whole-app clean-machine GUI test or an installer acceptance.
+
+Build boundary:
+- Windows ZIP and per-user NSIS installer build paths are implemented.
+- The restricted agent host cannot launch the NSIS compiler (Windows reports
+  invalid system DLL relocation). BUILD_INSTALLER.cmd runs the identical build
+  in a normal Windows session, followed by the packaged-runtime test.
+- CI workflow is prepared as source; a remote CI run is not yet verified.
+- No signed installer, automatic updater or public release has been issued.
+
+Required before a stable v1.0 tag:
+1. Keep all eight desktop suites passing for any subsequent runtime changes.
+2. ZIP and installer tested in a clean Windows user/machine without Node,
+   Neovim, LazyVim or development tools; offline first launch, upgrade, repair,
+   uninstall (preserving data), and non-admin installation verified.
+3. Actual Chinese IME candidate/commit/cancel/punctuation tests (synthetic
+   insertText only verifies committed Unicode, not a real input method).
+4. Mixed-DPI monitor movement; native file dialogs, real clipboard/drag/drop,
+   second-instance opening, external-file conflicts and real recycle bin.
+5. Longer editing/crash soak, recovery durability, large-document responsiveness,
+   distributable dependency-license audit and supported Windows baseline.
+
+LaTeX remains inline-preview Beta, not a complete TeX compiler.
+Complex splits/popups use safe native-source fallback, not general multigrid
+rich preview. Optional language servers are not bundled in the offline release.
+No extra Neovim plugins were added beyond the existing 32 locked plugins.

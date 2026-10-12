@@ -1,4 +1,5 @@
 'use strict';
+const guiResult = require('./gui-test-result.cjs');
 // Real Electron keyboard + layout smoke test. Only a disposable buffer is used.
 const { app } = require('electron');
 const fs = require('node:fs');
@@ -12,7 +13,7 @@ fs.writeFileSync(fixture, '# Zoom 测试\n\nText $E=mc^2$\n\nEdit here\n');
 process.env.LAZYWEB_START_FILE = fixture;
 process.env.LAZYWEB_PROFILE = 'clean';
 process.env.LAZYWEB_TEST_MODE = '1';
-app.setPath('userData', path.join(output, 'profile'));
+app.setPath('userData', guiResult.freshProfile(output));
 const log = text => fs.appendFileSync(path.join(output, 'report.txt'), text + '\n');
 log('START real Electron zoom test');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -66,6 +67,7 @@ async function run() {
   await until(() => evaluate("!!document.querySelector('.inline-preview .katex')"), 'formula after reset');
   assert.equal(fs.readFileSync(fixture, 'utf8'), '# Zoom 测试\n\nText $E=mc^2$\n\nEdit here\n');
   log('PASS real Electron zoom suite complete');
+  guiResult.pass();
 }
 app.on('browser-window-created', (_event, created) => {
   win = created;

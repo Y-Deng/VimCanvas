@@ -1,4 +1,5 @@
 'use strict';
+const guiResult = require('./gui-test-result.cjs');
 const { app } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -11,8 +12,9 @@ const fixture = path.join(output, 'qa-welcome.md');
 fs.copyFileSync(path.join(root, 'examples/welcome.md'), fixture);
 fs.writeFileSync(path.join(output, 'completion.lua'), 'local answer = 42\nprint(answer)\n');
 process.env.LAZYWEB_PROFILE = 'lazyvim';
+process.env.LAZYWEB_TEST_MODE = '1';
 process.env.LAZYWEB_START_FILE = fixture;
-app.setPath('userData', path.join(output, 'electron-profile'));
+app.setPath('userData', guiResult.freshProfile(output));
 const lines = [];
 let failed = false;
 let done = false;
@@ -45,7 +47,7 @@ async function run(win) {
     fs.writeFileSync(path.join(output, name + '.png'), (await win.webContents.capturePage()).toPNG());
   };
   const mode = name => dom(`document.querySelector('#mode-status').textContent === '${name}'`, name + ' mode');
-  await evaluate(`window.__qaErrors=[];window.addEventListener('error', e=>window.__qaErrors.push(e.message));window.lazyweb.onBuffer(b=>window.__qaBuffer={...window.__qaBuffer,...b});window.lazyweb.refreshBuffer();`);
+  await evaluate(`window.__qaErrors=[];window.addEventListener('error', e=>window.__qaErrors.push(e.message));window.lazyweb.onBuffer(()=>window.__qaBuffer=window.__lazywebTest.buffer());window.lazyweb.refreshBuffer();`);
   await dom(`window.__qaBuffer?.text?.includes('LazyWeb Demo')`, 'real buffer loaded', 30000);
   await wait(() => lua(`return vim.g.lazyvim_loaded == true or (LazyVim ~= nil and vim.g.mapleader == ' ')`), 'LazyVim core and Space leader loaded');
   await delay(1800);
@@ -65,7 +67,21 @@ async function run(win) {
   })()`;
   await dom(aligned, 'Zen overlays align with centered editor text area');
   await shot('08-zen-rendered');
-  const formulaPoint=await evaluate(`(() => {const r=document.querySelector('.inline-paragraph .katex').closest('.inline-block').getBoundingClientRect();return {x:Math.round(r.left+12),y:Math.round(r.top+r.height/2)}})()`);
+  // Snacks may show its "Enabled Zen Mode" notification AFTER the initial
+  // rich frame. The safe fallback removes overlays during that popup. Wait
+  // for the clickable target instead of dereferencing a transient null node.
+  let formulaPoint;
+  await wait(async () => {
+    formulaPoint = await evaluate(`(() => {
+      const formula=document.querySelector('.inline-paragraph .katex');
+      if (!formula || !window.__qaBuffer.inlineAllowed || window.__qaBuffer.windowId!==${zenWindow}) return null;
+      const p=window.__lazywebTest.presentation();
+      if(p.layoutPending || p.redrawIncomplete || p.framePending || p.inlinePending) return null;
+      const r=formula.closest('.inline-block').getBoundingClientRect();
+      return {x:Math.round(r.left+12),y:Math.round(r.top+r.height/2)};
+    })()`);
+    return Boolean(formulaPoint);
+  }, 'Zen formula is clickable after transient notification');
   win.webContents.sendInputEvent({type:'mouseDown',button:'left',clickCount:1,...formulaPoint});
   win.webContents.sendInputEvent({type:'mouseUp',button:'left',clickCount:1,...formulaPoint});
   await dom(`window.__qaBuffer.windowId===${zenWindow} && window.__qaBuffer.cursorLine===16 && !document.querySelector('.inline-block[data-start-line="17"]')`, 'clicking formula in Zen reveals its source without exiting Zen');
@@ -145,18 +161,20 @@ async function run(win) {
   assert.doesNotMatch(messages, /stack traceback|E\d+:|vim\.schedule callback|Error detected/);
   log('PASS no Neovim plugin exceptions');
   log('PASS all LazyVim GUI checks');
+  guiResult.pass();
   done = true;
   await nvim().request('nvim_command', ['qa!']).catch(() => {});
 }
 app.on('browser-window-created', (_event, win) => {
   win.webContents.once('did-finish-load', () => run(win).catch(async error => {
     failed = true; done = true; log('FAIL ' + error.stack);
+    try { log('RENDERER ' + JSON.stringify(await win.webContents.executeJavaScript('({ bufferMode: window.__lazywebTest.buffer()?.mode, ...window.__lazywebTest.presentation() })'))); } catch {}
     try { fs.writeFileSync(path.join(output, 'failure.png'), (await win.webContents.capturePage()).toPNG()); } catch {}
     try {
       const nvim = require('../main.cjs').getNvimForTest();
       log('STATE ' + JSON.stringify(await nvim.request('nvim_exec_lua', [`local w={};for _,id in ipairs(vim.api.nvim_list_wins()) do w[#w+1]={win=id,ft=vim.bo[vim.api.nvim_win_get_buf(id)].filetype} end local clients={};for _,c in ipairs(vim.lsp.get_clients()) do clients[#clients+1]={name=c.name,initialized=c.initialized,completion=c.server_capabilities.completionProvider} end local items={};if package.loaded['blink.cmp'] then for i,item in ipairs(require('blink.cmp').get_items()) do if i<=10 then items[#items+1]={label=item.label,source=item.source_id} end end end return {windows=w,mode=vim.fn.mode(),messages=vim.fn.execute('messages'),clients=clients,items=items}`, []])));
-      await nvim.request('nvim_command', ['qa!']);
-    } catch { app.quit(); }
+    } catch {}
+    guiResult.fail(error);
   }));
 });
 setTimeout(() => { if (!done) { failed=true; log('FAIL overall timeout'); app.quit(); } }, 150000).unref();

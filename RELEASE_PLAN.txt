@@ -1,0 +1,30 @@
+LazyWeb 1.0 release work (Windows first)
+
+Baseline: 78d2db7; backup: ../lazyweb-before-v1-20261012.bundle.
+Scope: real isolated LazyVim, stable Markdown, LaTeX Beta, safe source fallback.
+
+Implementation checkpoints (not a claim of complete manual acceptance):
+[x] File/folder dialogs, recents, spaces, second-instance and drop entrypoints
+[x] Save/save-as/rename/trash adapters, external checks and unsaved exit
+[x] Atomic multi-buffer recovery; real backend-crash GUI regression
+[x] Clipboard adapter, focus handling, mouse drag and persisted zoom
+[x] Incremental text transport, bounded caches and image refresh
+[x] Versioned protocols and diagnostic report
+[x] Per-user writable runtime and Windows portable ZIP
+[x] Exact dependency pins, third-party notices and runtime hashes
+[x] Unified test runner and Windows CI source
+[x] 18/18 backend suites; 8/8 desktop suites; packaged-runtime smoke
+
+Remaining stable-release acceptance gates:
+[ ] Build and test NSIS installer outside the restricted agent host
+[ ] Clean Windows user/machine: offline first launch, upgrade, repair,
+    uninstall with data preserved, non-admin install, no external Node/Neovim
+[ ] Real Chinese IME composition/cancel/punctuation; mixed-DPI monitors
+[ ] Manual native dialogs, clipboard, drag/drop, second instance,
+    external-file conflict and recycle-bin checks
+[ ] Longer editing/recovery soak and large-document responsiveness
+[ ] Distribution license audit, signing/release policy and verified CI run
+
+Deferred: general multigrid rich previews, remote file bridge, macOS stable,
+full TeX compiler, bibliography, plugin marketplace, account/cloud services.
+Release candidate builds remain RC until all release gates have evidence.

@@ -4,10 +4,14 @@ local buffer = vim.api.nvim_win_get_buf(window)
 local known = (...) or {}
 local changedtick = vim.api.nvim_buf_get_changedtick(buffer)
 local text = nil
+local edits = nil
 -- The caller acknowledges only snapshots actually delivered to the renderer.
 -- Cursor/mode/viewport changes must not copy and serialize the entire buffer.
 if known.bufferId ~= buffer or known.changedtick ~= changedtick then
-  text = table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, true), '\n')
+  if known.bufferId == buffer and known.changedtick and _G.lazyweb_session then
+    edits = _G.lazyweb_session.delta(buffer, known.changedtick)
+  end
+  if not edits then text = table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, true), '\n') end
 end
 local cursor = vim.api.nvim_win_get_cursor(window)
 local screen = vim.fn.screenpos(window, cursor[1], cursor[2] + 1)
@@ -48,7 +52,11 @@ while lnum <= bottom do
   end
 end
 return {
+  protocol = 1,
   text = text,
+  edits = edits,
+  baseTick = edits and known.changedtick or nil,
+  recoveryFrom = vim.b[buffer].lazyweb_recovery_path,
   bufferId = buffer,
   changedtick = changedtick,
   filePath = vim.api.nvim_buf_get_name(buffer),

@@ -1,4 +1,5 @@
 'use strict';
+const guiResult = require('./gui-test-result.cjs');
 // Chromium + real Neovim. Isolated fixture/profile; never edits user documents.
 const {app}=require('electron');
 const fs=require('node:fs');
@@ -13,7 +14,7 @@ const source='% Header\n\nInline $E=mc^2$\n\n\\[\\frac{a}{b}\\]\n\n\\includegrap
 fs.writeFileSync(fixture,source+'\n');
 process.env.LAZYWEB_START_FILE=fixture;
 process.env.LAZYWEB_PROFILE='clean';process.env.LAZYWEB_TEST_MODE='1';
-app.setPath('userData',path.join(output,'profile'));
+app.setPath('userData',guiResult.freshProfile(output));
 const report=[`START ${new Date().toISOString()} LazyWeb ${require('../package.json').version}`];
 const log=s=>{report.push(s);fs.writeFileSync(path.join(output,'report.txt'),report.join('\n'));};
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -31,7 +32,7 @@ async function run(win){
     throw new Error('Timeout: '+label);
   };
   const input=keys=>evaluate(`window.lazyweb.input(${JSON.stringify(keys)})`);
-  await evaluate(`window.__texBuffer={}; window.__texErrors=[]; window.addEventListener('error',e=>window.__texErrors.push(e.message));window.lazyweb.onBuffer(b=>window.__texBuffer={...window.__texBuffer,...b});window.lazyweb.refreshBuffer();`);
+  await evaluate(`window.__texBuffer={}; window.__texErrors=[]; window.addEventListener('error',e=>window.__texErrors.push(e.message));window.lazyweb.onBuffer(()=>window.__texBuffer=window.__lazywebTest.buffer());window.lazyweb.refreshBuffer();`);
   await wait(`document.querySelectorAll('.inline-latex-math .katex').length===1 && document.querySelectorAll('.inline-latex-inline .katex').length===1`,'inline and display math in Chromium');
   await wait(`document.querySelector('.inline-image img')?.naturalWidth===960`,'includegraphics uses real decoded SVG');
   await wait(`document.querySelector('.inline-latex-heading h2')?.textContent==='一级标题' && document.querySelector('.inline-latex-heading h3')?.textContent==='二级标题'`,'section/subsection headings in Chromium');
@@ -59,6 +60,7 @@ async function run(win){
   assert.deepEqual(await evaluate('window.__texErrors'),[]);
   assert.equal(fs.readFileSync(fixture,'utf8'),source+'\n');
   log('PASS all LaTeX GUI checks');
+  guiResult.pass();
 }
 app.on('browser-window-created',(_event,win)=>{
   win.webContents.once('did-finish-load',async()=>{

@@ -1,0 +1,39 @@
+name: Windows release checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.19.0'
+          cache: npm
+      - run: npm ci
+      - shell: pwsh
+        run: ./scripts/install-nvim.ps1
+      - run: node scripts/restore-lazyvim-config.cjs
+      - run: node scripts/bootstrap-pinned-plugins.cjs
+      - shell: pwsh
+        run: ./scripts/install-tools.ps1
+      - run: npm test
+      - run: npm run package:win
+      - run: npm run test:release
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lazyweb-windows-rc
+          path: |
+            dist/*.exe
+            dist/*.zip
+            dist/SHA256SUMS.txt
+            work/test-report.json
+      # GUI/Chinese IME/mixed DPI acceptance needs a logged-in desktop.
+      # No automatic GitHub release or stable tag is published by this workflow.

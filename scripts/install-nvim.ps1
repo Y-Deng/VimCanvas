@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$Version = "latest"
+    [string]$Version = "v0.12.6"
 )
 
 $ErrorActionPreference = "Stop"
@@ -28,6 +28,10 @@ $archivePath = Join-Path ([System.IO.Path]::GetTempPath()) "lazyweb-$($release.t
 try {
     Write-Host "Downloading Neovim $($release.tag_name)..."
     Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $archivePath -Headers @{ "User-Agent" = "LazyWeb-Demo" }
+    $expectedHash = if ($Version -eq 'v0.12.6') { '4e12b7103b601ffc8f25954b4da100f339faa73dccb69a5b135e897fa3d893ed' } else { ($asset.digest -replace '^sha256:', '') }
+    if (-not $expectedHash -or (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expectedHash) {
+        throw 'Neovim archive checksum mismatch or missing official digest'
+    }
     Expand-Archive -LiteralPath $archivePath -DestinationPath $vendorRoot -Force
 } finally {
     if (Test-Path -LiteralPath $archivePath) {

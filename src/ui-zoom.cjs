@@ -17,8 +17,8 @@ function zoomAction(input, platform = process.platform) {
 
 // Handle these before the page receives keyboard events: neither Neovim nor
 // the hidden Insert-mode textarea should ever receive a zoom shortcut.
-function installUiZoom(contents, platform = process.platform) {
-  let percent = 100;
+function installUiZoom(contents, platform = process.platform, options = {}) {
+  let percent = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, options.initial || 100));
   const heldKeys = new Set();
   const publish = () => contents.send('ui:zoom', { percent });
   contents.on('did-finish-load', () => {
@@ -41,6 +41,7 @@ function installUiZoom(contents, platform = process.platform) {
       : Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, percent + (action === 'in' ? ZOOM_STEP : -ZOOM_STEP)));
     if (next === percent) return;
     percent = next;
+    options.onChange?.(percent);
     contents.setZoomFactor(percent / 100);
     publish();
   });

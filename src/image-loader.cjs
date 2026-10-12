@@ -88,7 +88,7 @@ class LocalImageLoader {
       const after = await handle.stat();
       if (after.size !== stat.size || after.mtimeMs !== stat.mtimeMs) throw new Error('图片正在变化，请稍后重新打开');
       const mime = detectMime(bytes);
-      const result = { dataUrl: `data:${mime};base64,${bytes.toString('base64')}`, mime, byteLength: bytes.length };
+      const result = { dataUrl: `data:${mime};base64,${bytes.toString('base64')}`, mime, byteLength: bytes.length, sourcePath: realTarget };
       this.cache.set(key, result);
       this.cacheBytes += result.dataUrl.length;
       while (this.cache.size > 32 || this.cacheBytes > 32 * 1024 * 1024) {

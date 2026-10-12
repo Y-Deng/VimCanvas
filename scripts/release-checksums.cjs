@@ -1,0 +1,11 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const dir = path.resolve(__dirname, '../dist');
+const version = require('../package.json').version;
+const artifacts = fs.readdirSync(dir).filter(name => name.includes(version) && /\.(exe|zip)$/.test(name));
+if (!artifacts.length) throw new Error('No release artifacts');
+const checksums = artifacts.map(name => `${crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, name))).digest('hex')}  ${name}`);
+fs.writeFileSync(path.join(dir, 'SHA256SUMS.txt'), checksums.join('\n') + '\n');
+console.log(checksums.join('\n'));

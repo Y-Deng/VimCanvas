@@ -5,6 +5,7 @@ import { marked } from 'marked';
 import markedKatex from 'marked-katex-extension';
 import mermaid from 'mermaid';
 import { version } from '../package.json';
+import { installDesktopUi } from './desktop-ui.js';
 import { InlineDocumentCache, BufferSnapshotStore } from './render-cache.cjs';
 import { createPreviewRegistry } from './preview-providers.cjs';
 import {
@@ -52,7 +53,7 @@ const statusElement = document.querySelector('#connection-status');
 const previewStatusElement = document.querySelector('#preview-status');
 const modeElement = document.querySelector('#mode-status');
 const sourceStatusElement = document.querySelector('#source-status');
-document.querySelector('.prototype-badge').textContent = `DEMO ${version}`;
+document.querySelector('.prototype-badge').textContent = version;
 document.title = `LazyWeb ${version}`;
 const cursorStatusElement = document.querySelector('#cursor-status');
 const gridElement = document.querySelector('#grid-status');
@@ -126,6 +127,19 @@ let previewPlanHasRanges = false;
 let previewMousePosition = null;
 let settingsBeforeOpen = null;
 let settingsLayoutHandle = null;
+let mousePressed = null;
+let mouseFrame = null;
+let mouseLatest = null;
+let committedComposition = '';
+const savedPreview = (() => { try { return JSON.parse(window.localStorage.getItem('lazyweb.preview.v1') || '{}'); } catch { return {}; } })();
+state.inlineEnabled = savedPreview.enabled !== false;
+for (const id of ['markdown', 'latex']) {
+  if (previewRegistry.list().some(provider => provider.id === id)) previewRegistry.setEnabled(id, savedPreview[id] !== false);
+}
+function persistPreview() {
+  const value = Object.fromEntries(previewRegistry.list().map(provider => [provider.id, provider.enabled]));
+  try { window.localStorage.setItem('lazyweb.preview.v1', JSON.stringify({ ...value, enabled: state.inlineEnabled })); } catch {}
+}
 
 function editorFontStack() {
   return fontFamilyStack(displaySettings.editorFontFamily, [
@@ -643,6 +657,7 @@ const specialKeys = new Map([
 
 function handleKeydown(event) {
   if (event.isComposing || state.composing) return;
+  committedComposition = '';
   let keyName = specialKeys.get(event.key);
   if (!keyName && /^F\d{1,2}$/.test(event.key)) keyName = event.key;
 
@@ -670,11 +685,15 @@ canvasShell.addEventListener('keydown', handleKeydown);
 imeInput.addEventListener('compositionstart', () => { state.composing = true; });
 imeInput.addEventListener('compositionend', (event) => {
   state.composing = false;
+  committedComposition = event.data || '';
   if (event.data) window.lazyweb.input(encodeLiteralText(event.data));
   imeInput.value = '';
 });
-imeInput.addEventListener('input', () => {
+imeInput.addEventListener('input', event => {
   if (state.composing) return;
+  if (committedComposition && event.inputType === 'insertFromComposition' && event.data === committedComposition) {
+    committedComposition = ''; imeInput.value = ''; return;
+  }
   if (imeInput.value) window.lazyweb.input(encodeLiteralText(imeInput.value));
   imeInput.value = '';
 });
@@ -684,6 +703,7 @@ function acceptsBrowserText() {
 }
 
 function focusInput() {
+  if (settingsDialog.open || document.querySelector('#home-dialog')?.open) return;
   // A canvas is not an IME editing target. This keeps hjkl/i/Esc usable even
   // when a Chinese input method is selected in Normal mode.
   const target = acceptsBrowserText() ? imeInput : canvas;
@@ -703,6 +723,7 @@ canvasShell.addEventListener('mousedown', (event) => {
   const row = previewMousePosition?.row ?? Math.floor((event.clientY - bounds.top) / state.cellHeight);
   const column = previewMousePosition?.column ?? Math.floor((event.clientX - bounds.left) / state.cellWidth);
   const buttons = ['left', 'middle', 'right'];
+  mousePressed = buttons[event.button] || 'left';
   window.lazyweb.mouse({
     grid: 0,
     button: buttons[event.button] || 'left',
@@ -715,7 +736,8 @@ canvasShell.addEventListener('mousedown', (event) => {
 window.addEventListener('mouseup', (event) => {
   const position = previewMousePosition;
   previewMousePosition = null;
-  if (!position && !canvasShell.contains(event.target)) return;
+  if (!mousePressed && !position && !canvasShell.contains(event.target)) return;
+  mousePressed = null; mouseLatest = null;
   const bounds = canvas.getBoundingClientRect();
   window.lazyweb.mouse({
     grid: 0,
@@ -724,6 +746,20 @@ window.addEventListener('mouseup', (event) => {
     modifier: '',
     row: position?.row ?? Math.floor((event.clientY - bounds.top) / state.cellHeight),
     column: position?.column ?? Math.floor((event.clientX - bounds.left) / state.cellWidth),
+  });
+});
+window.addEventListener('mousemove', event => {
+  if (!mousePressed) return;
+  mouseLatest = { x: event.clientX, y: event.clientY };
+  if (mouseFrame !== null) return;
+  mouseFrame = requestAnimationFrame(() => {
+    mouseFrame = null;
+    if (!mousePressed || !mouseLatest) return;
+    const bounds = canvas.getBoundingClientRect();
+    previewMousePosition = null;
+    window.lazyweb.mouse({ button: mousePressed, action: 'drag', modifier: '', grid: 0,
+      row: Math.max(0, Math.min(state.rows - 1, Math.floor((mouseLatest.y - bounds.top) / state.cellHeight))),
+      column: Math.max(0, Math.min(state.columns - 1, Math.floor((mouseLatest.x - bounds.left) / state.cellWidth))) });
   });
 });
 canvasShell.addEventListener('wheel', (event) => {
@@ -985,6 +1021,12 @@ function queueInlineRender() {
 }
 
 window.lazyweb.onBuffer((snapshot) => {
+  if (snapshot.protocol != null && snapshot.protocol !== 1) {
+    state.inlineEnabled = false;
+    inlinePreview.replaceChildren();
+    previewStatusElement.textContent = '协议不兼容，请重新安装同一版本';
+    return;
+  }
   // Retain delivered content even if its viewport is already superseded.
   // Subsequent metadata-only snapshots refer to this exact buffer/tick pair.
   const buffer = snapshotStore.receive(snapshot);
@@ -997,7 +1039,7 @@ window.lazyweb.onBuffer((snapshot) => {
   if (buffer.viewport) state.viewport = { ...state.viewport, ...buffer.viewport };
   // Source reveal, edited-block replacement and buffer switches commit in the
   // same animation frame as Canvas. Unchanged blocks stay continuously attached.
-  fileElement.textContent = `${buffer.modified ? '● ' : ''}${buffer.filePath || '[No Name]'}`;
+  fileElement.textContent = `${buffer.modified ? '● ' : ''}${buffer.filePath || (buffer.recoveryFrom ? '[恢复副本] ' + buffer.recoveryFrom : '[未命名]')}`;
   fileElement.title = buffer.filePath || '[No Name]';
   document.title = `LazyWeb ${version}${buffer.modified ? ' · 未保存' : ''}`;
   // Reconcile a snapshot only after the revision check above. Some Neovim
@@ -1032,6 +1074,7 @@ previewToggle.addEventListener('click', () => {
   inlinePreview.classList.toggle('is-disabled', !state.inlineEnabled);
   previewToggle.textContent = `行内渲染：${state.inlineEnabled ? '开' : '关'}`;
   previewToggle.setAttribute('aria-pressed', String(state.inlineEnabled));
+  persistPreview();
   syncPreviewPlan();
   queueInlineRender();
 });
@@ -1070,6 +1113,7 @@ function previewSettingsForm() {
 settingsButton.addEventListener('click', () => {
   settingsBeforeOpen = { ...displaySettings };
   populateSettingsForm(displaySettings);
+  for (const provider of previewRegistry.list()) document.querySelector(`#${provider.id}-enabled`).checked = provider.enabled;
   settingsDialog.returnValue = '';
   settingsDialog.showModal();
   editorFontFamilyInput.focus();
@@ -1085,6 +1129,8 @@ settingsForm.addEventListener('submit', (event) => {
   if (event.submitter?.value === 'cancel') return;
   event.preventDefault();
   const saved = applyDisplaySettings(settingsFromForm(), { persist: true });
+  for (const provider of previewRegistry.list()) previewRegistry.setEnabled(provider.id, document.querySelector(`#${provider.id}-enabled`).checked);
+  persistPreview(); state.inlineSignature = ''; syncPreviewPlan(); queueInlineRender();
   populateSettingsForm(saved);
   settingsDialog.close('save');
 });
@@ -1102,6 +1148,7 @@ window.lazywebPreview = Object.freeze({
   list: () => previewRegistry.list(),
   setEnabled(id, enabled) {
     previewRegistry.setEnabled(id, enabled);
+    persistPreview();
     state.inlineSignature = '';
     syncPreviewPlan();
     queueInlineRender();
@@ -1109,11 +1156,32 @@ window.lazywebPreview = Object.freeze({
 });
 
 state.grid = makeGrid();
+previewToggle.textContent = `行内渲染：${state.inlineEnabled ? '开' : '关'}`;
+previewToggle.setAttribute('aria-pressed', String(state.inlineEnabled));
+if (window.lazyweb.desktop) installDesktopUi({ focusInput,
+  resetBackend() {
+    snapshotStore.current = null; state.buffer = null; state.grid = makeGrid();
+    state.uiRevision = 0; state.uiModeReceived = false; state.uiViewports.clear();
+    inlineNodes.clear(); inlinePreview.replaceChildren(); previewPlanKey = ''; previewPlanContentKey = '';
+    invalidateGrid(); queueFrame();
+  },
+  refreshImages() {
+    for (const [id, entry] of inlineNodes) {
+      if (entry.pictures) { entry.element.remove(); inlineNodes.delete(id); }
+    }
+    state.inlineSignature = ''; queueInlineRender();
+  },
+});
 calculateGridSize();
 queueFrame();
 
 if (window.lazyweb.testMode) {
   window.__lazywebTest = Object.freeze({
+    buffer: () => snapshotStore.current,
+    presentation: () => ({ mode: state.mode, redrawIncomplete: state.redrawIncomplete, uiRevision: state.uiRevision,
+      sourceCursorLine: state.sourceCursorLine, bufferCursorLine: state.buffer?.cursorLine,
+      bufferRevision: state.buffer?.uiRevision, layoutPending: state.layoutPending,
+      framePending: frameHandle !== null, inlinePending: inlineRequested }),
     metrics: () => ({ ...metrics, parses: documentCache.parseCount - parseBaseline }),
     resetMetrics: () => {
       for (const key of Object.keys(metrics)) metrics[key] = 0;

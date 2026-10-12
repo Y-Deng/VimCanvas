@@ -44,6 +44,22 @@ async function run() {
   assert.equal(store.receive({ bufferId: 1, changedtick: 2 }), null);
   assert.equal(store.receive({ bufferId: 1, changedtick: 2, text: '' }).text, '');
   console.log('PASS metadata snapshots retain only matching buffer/version content; empty buffers work');
+  const { createPreviewRegistry } = require('../src/preview-providers.cjs');
+  const registry = createPreviewRegistry({ marked, katex: require('katex') });
+  const incremental = new InlineDocumentCache(registry);
+  const doc = { bufferId: 20, changedtick: 4, filetype: 'markdown', text: '# Title\n\nPlain 中文 text\n\nUnchanged' };
+  const before = incremental.get(doc);
+  const changed = { ...doc, changedtick: 5, baseTick: 4, text: '# Title\n\nEdited 中文 text\n\nUnchanged',
+    edits: [{ first: 2, last: 3, lines: ['Edited 中文 text'] }] };
+  const after = incremental.get(changed);
+  assert.equal(incremental.incrementalParseCount, 1);
+  assert.equal(after[0], before[0]); assert.equal(after[2], before[2]);
+  assert.deepEqual(after.map(({ id, ...block }) => block), registry.parse(changed).blocks);
+  const structural = { ...changed, changedtick: 6, baseTick: 5, text: '# Title\n\n$$x$$\n\nUnchanged',
+    edits: [{ first: 2, last: 3, lines: ['$$x$$'] }] };
+  assert.deepEqual(incremental.get(structural).map(({ id, ...block }) => block), registry.parse(structural).blocks);
+  assert.equal(incremental.incrementalParseCount, 1, 'structural edits use the full parser');
+  console.log('PASS incremental plain paragraph parse equals full AST; unchanged nodes retained; formulas fall back to full parser');
 
   const text = (fs.readFileSync(path.join(__dirname, '../examples/welcome.md'), 'utf8').trimEnd() + '\n\n').repeat(200);
   const longCache = new InlineDocumentCache(text => marked.lexer(text));

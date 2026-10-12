@@ -1,7 +1,9 @@
 {
   "name": "lazyvim-web-gui-demo",
-  "version": "0.3.2",
+  "version": "1.0.0-rc.1",
   "private": true,
+  "author": "LazyWeb contributors",
+  "license": "UNLICENSED",
   "description": "A real Neovim/LazyVim backend with a web-rendered Electron GUI and pluggable Markdown/LaTeX inline previews.",
   "main": "main.cjs",
   "engines": {
@@ -10,6 +12,13 @@
   "scripts": {
     "build:renderer": "esbuild src/renderer.js --bundle --outfile=renderer/bundle.js --format=iife --platform=browser --target=chrome130 --loader:.woff=dataurl --loader:.woff2=dataurl --loader:.ttf=dataurl --loader:.svg=dataurl",
     "build": "npm run build:renderer",
+    "test": "node scripts/test-all.cjs",
+    "test:desktop": "node scripts/desktop-smoke.cjs",
+    "test:gui-all": "npm run build && node scripts/test-gui-all.cjs",
+    "test:release": "node scripts/release-smoke.cjs",
+    "prepare:runtime": "node scripts/stage-runtime.cjs",
+    "package:win": "npm run build && npm run prepare:runtime && node scripts/build-release.cjs && node scripts/release-checksums.cjs",
+    "package:dir": "npm run build && npm run prepare:runtime && node scripts/build-release.cjs --dir",
     "start": "npm run build:renderer && node scripts/run-electron.cjs .",
     "check": "node scripts/check-demo.cjs",
     "test:isolation": "node scripts/backend-isolation-smoke.cjs",
@@ -36,15 +45,16 @@
     "lazyvim": "node scripts/lazyvim-cli.cjs"
   },
   "dependencies": {
-    "dompurify": "latest",
-    "katex": "latest",
-    "marked": "latest",
-    "marked-katex-extension": "latest",
-    "mermaid": "latest",
-    "neovim": "latest"
+    "dompurify": "3.4.16",
+    "katex": "0.18.10",
+    "marked": "18.1.0",
+    "marked-katex-extension": "5.1.13",
+    "mermaid": "12.1.0",
+    "neovim": "5.5.0"
   },
   "devDependencies": {
-    "electron": "latest",
-    "esbuild": "latest"
+    "electron": "44.7.0",
+    "esbuild": "0.28.2",
+    "electron-builder": "26.15.3"
   }
 }

@@ -1,14 +1,19 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, clipboard, shell } = require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const { attach } = require('neovim');
+const { attachManagedNvim } = require('./src/rpc-session.cjs');
 const { toIpcValue } = require('./src/rpc-values.cjs');
 const { resolveBackend, isolatedLaunchEnv, backendStartError } = require('./src/backend-launch.cjs');
 const { LocalImageLoader } = require('./src/image-loader.cjs');
 const { installUiZoom } = require('./src/ui-zoom.cjs');
+const { SessionStore } = require('./src/session-store.cjs');
+const { DesktopActions } = require('./src/desktop-actions.cjs');
+const { commandLineTargets, resolveTarget } = require('./src/open-target.cjs');
+const { prepareRuntime } = require('./src/packaged-runtime.cjs');
+const { version } = require('./package.json');
 const imageLoader = new LocalImageLoader();
 
 const APP_ROOT = __dirname;
@@ -26,9 +31,79 @@ let uiRevision = 0;
 let closeApproved = false;
 let closePending = false;
 let lastSize = { columns: 90, rows: 30 };
+let store = null;
+let desktop = null;
+let runtimeOptions = {};
+let currentSpec = null;
+let restarting = false;
+let externalTimer = null;
+let lastClipboard = { text: '', type: 'v' };
+let actionPending = Promise.resolve();
+let queuedTargets = [];
+let recovering = false;
+const watchedImages = new Map();
+
+function reportError(error) {
+  store?.log(error.stack || error.message || error);
+  send('nvim:status', { level: 'warning', message: error.message || String(error) });
+}
+function desktopState() {
+  return { protocol: 1, version, recent: store?.settings.recent || [], connected: Boolean(nvim),
+    packaged: Boolean(app.isPackaged), profile: currentSpec?.profile.name || 'lazyvim',
+    dataDirectory: store?.directory, configDirectory: runtimeOptions.userConfig || path.join(APP_ROOT, 'vendor/lazyvim/config/nvim'),
+    recoveryCount: store?.candidates().length || 0 };
+}
+function notifyDesktop() { send('desktop:state', desktopState()); scheduleBufferPublish(); }
+function perform(action, payload) {
+  const operation = async () => {
+    try {
+      let result;
+      if (action === 'state') result = desktopState();
+      else if (action === 'open-file') await desktop.chooseOpen();
+      else if (action === 'open-folder') await desktop.chooseOpen(true);
+      else if (action === 'open-paths') await desktop.open(payload);
+      else if (action === 'new') await desktop.newFile();
+      else if (action === 'save') result = await desktop.save();
+      else if (action === 'save-as') result = await desktop.save(true);
+      else if (action === 'save-all') result = await desktop.saveAll();
+      else if (action === 'rename') result = await desktop.rename();
+      else if (action === 'trash') result = await desktop.trash();
+      else if (action === 'recover') result = await desktop.recover();
+      else if (action === 'reconnect') await restartBackend();
+      else if (action === 'repair') {
+        if (!app.isPackaged) throw new Error('开发目录请运行 npm run check；修复安装用于安装包版本');
+        await restartBackend({ repair: true });
+      }
+      else if (action === 'paste') await nvim.request('nvim_paste', [await clipboard.readText(), true, -1]);
+      else if (action === 'copy' || action === 'cut') {
+        const mode = (await nvim.request('nvim_get_mode', [])).mode;
+        if (!['v', 'V', '\u0016'].includes(mode)) throw new Error('请先在 Visual 模式选择文本');
+        await nvim.request('nvim_input', [action === 'copy' ? '"+y' : '"+d']);
+      } else if (action === 'diagnostics') {
+        const report = JSON.stringify({ ...desktopState(), platform: process.platform, versions: process.versions,
+          executable: currentSpec?.command, recoveryIntervalMs: 500, rendererProtocol: 1,
+          note: '此报告含本机路径，不包含文档内容。' }, null, 2);
+        await clipboard.writeText(report);
+        result = report;
+      } else if (action === 'data-folder') await shell.openPath(store.directory);
+      else if (action === 'config-folder') await shell.openPath(desktopState().configDirectory);
+      else if (action === 'updates') await shell.openExternal('https://github.com/Y-Deng/Vim_GUI/releases');
+      else if (action === 'about') await dialog.showMessageBox(windowRef, { title: '关于 LazyWeb',
+        message: `LazyWeb ${version}`, detail: '真实 Neovim / LazyVim · Markdown 原位预览 · LaTeX Beta\n恢复副本每 500 ms 写入本机。\n第三方许可见安装目录 THIRD_PARTY_NOTICES.txt。' });
+      else if (action === 'clear-cache') {
+        imageLoader.cache.clear(); imageLoader.cacheBytes = 0;
+        send('desktop:invalidate-images', {});
+      } else throw new Error('未知操作');
+      notifyDesktop(); return { ok: true, value: result };
+    } catch (error) { reportError(error); return { ok: false, message: error.message }; }
+  };
+  const result = actionPending.then(operation, operation);
+  actionPending = result.then(() => {});
+  return result;
+}
 
 function send(channel, payload) {
-  if (windowRef && !windowRef.isDestroyed()) {
+  if (windowRef && !windowRef.isDestroyed() && !windowRef.webContents.isDestroyed?.()) {
     windowRef.webContents.send(channel, payload);
   }
 }
@@ -40,12 +115,12 @@ function windowsPathToWsl(input) {
 }
 
 function resolveLaunchSpec(base = process.env) {
-  const spec = resolveBackend(base);
-  const userFile = process.argv.slice(2).find((value) => !value.startsWith('-'));
-  const startFile = path.resolve(userFile || base.LAZYWEB_START_FILE || DEFAULT_FILE);
-  // Crash recovery must eventually be implemented by the GUI itself. Until
-  // then, disable Neovim swap files by default so an orphaned embedded process
-  // cannot replace the editor with an interactive E325 prompt on next launch.
+  const spec = resolveBackend(base, runtimeOptions);
+  const targets = commandLineTargets(process.argv, Boolean(app.isPackaged));
+  const startFile = path.resolve(targets[0] || base.LAZYWEB_START_FILE || runtimeOptions.welcomeFile || DEFAULT_FILE);
+  queuedTargets.push(...targets.slice(1));
+  // GUI-owned recovery copies avoid blocking startup on an orphaned E325 swap
+  // prompt. Advanced users can still explicitly enable Neovim's own swap files.
   const swapArgs = base.LAZYWEB_USE_SWAP === '1' ? [] : ['-n'];
   let extraArgs = [];
 
@@ -65,7 +140,8 @@ function resolveLaunchSpec(base = process.env) {
   return {
     ...spec,
     args: [...spec.prefixArgs, '--embed', ...swapArgs, ...spec.profile.args,
-      '--cmd', 'let g:lazyweb = 1', ...extraArgs, spec.backend === 'wsl' ? windowsPathToWsl(startFile) : startFile],
+      '--cmd', 'let g:lazyweb = 1', ...(app.isPackaged ? ['--cmd', 'let g:lazyweb_release = 1'] : []),
+      ...extraArgs, spec.backend === 'wsl' ? windowsPathToWsl(startFile) : startFile],
     startFile,
   };
 }
@@ -79,13 +155,16 @@ const snapshotLua = fs.readFileSync(path.join(APP_ROOT, 'runtime', 'snapshot.lua
 async function publishBuffer() {
   if (!nvim || shuttingDown) return;
   if (bufferPublishPending) { scheduleBufferPublish(); return; }
-  bufferPublishPending = true;
+  const client = nvim;
+  const token = {};
+  bufferPublishPending = token;
   const revision = uiRevision;
   const forceContent = forceBufferContent;
   forceBufferContent = false;
   try {
     // One RPC reads content, cursor and viewport in the same Neovim turn.
-    const snapshot = await nvim.request('nvim_exec_lua', [snapshotLua, [forceContent ? {} : deliveredContent]]);
+    const snapshot = await client.request('nvim_exec_lua', [snapshotLua, [forceContent ? {} : deliveredContent]]);
+    if (client !== nvim) return;
     if (revision !== uiRevision) {
       forceBufferContent ||= forceContent;
       scheduleBufferPublish();
@@ -94,20 +173,30 @@ async function publishBuffer() {
     send('nvim:buffer', { ...snapshot, uiRevision: revision });
     deliveredContent = { bufferId: snapshot.bufferId, changedtick: snapshot.changedtick };
   } catch (error) {
+    if (client !== nvim) return;
     forceBufferContent ||= forceContent;
     if (!shuttingDown) send('nvim:status', { level: 'warning', message: error.message });
   } finally {
-    bufferPublishPending = false;
+    if (bufferPublishPending === token) bufferPublishPending = false;
   }
 }
 
 function scheduleBufferPublish() {
-  if (bufferTimer !== null) return;
+  if (!nvim || shuttingDown || bufferTimer !== null) return;
   bufferTimer = setTimeout(() => { bufferTimer = null; publishBuffer(); }, 16);
+}
+
+function cancelBackendWork() {
+  clearTimeout(bufferTimer); bufferTimer = null;
+  clearInterval(externalTimer); externalTimer = null;
+  bufferPublishPending = false;
+  forceBufferContent = true;
 }
 
 async function startNeovim(base = process.env) {
   const spec = resolveLaunchSpec(base);
+  currentSpec = spec;
+  deliveredContent = {}; forceBufferContent = true;
   send('nvim:status', {
     level: 'info',
     message: `正在启动 ${spec.backend === 'wsl' ? 'WSL' : '本机'} Neovim [${spec.profile.name === 'user' ? '宿主机配置' : '隔离环境'}]…`,
@@ -115,7 +204,8 @@ async function startNeovim(base = process.env) {
 
   // A missing working directory also produces ENOENT. Diagnose it separately
   // so it cannot be mistaken for a missing system executable.
-  const cwd = path.dirname(spec.startFile);
+  const cwd = fs.existsSync(spec.startFile) && fs.statSync(spec.startFile).isDirectory()
+    ? spec.startFile : path.dirname(spec.startFile);
   if (!fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) throw new Error(`文件所在目录不存在：${cwd}`);
   nvimProcess = spawn(spec.command, spec.args, {
     cwd,
@@ -139,15 +229,20 @@ async function startNeovim(base = process.env) {
     });
   });
 
-  nvimProcess.stderr.on('data', (chunk) => {
+  const child = nvimProcess;
+  child.stderr.on('data', (chunk) => {
     const message = chunk.toString().trim();
     if (message) send('nvim:status', { level: 'warning', message });
   });
   nvimProcess.on('error', (error) => {
     send('nvim:status', { level: 'error', message: `无法启动 Neovim：${error.message}` });
   });
-  nvimProcess.on('exit', (code, signal) => {
+  child.on('exit', (code, signal) => {
+    if (child !== nvimProcess) return;
+    try { store?.flush(); } catch (error) { reportError(error); }
+    nvim = null; nvimProcess = null; cancelBackendWork();
     if (code === 0 && !shuttingDown) {
+      store?.discardCurrent();
       closeApproved = true;
       windowRef?.close();
     }
@@ -157,11 +252,17 @@ async function startNeovim(base = process.env) {
         message: `Neovim 已退出（code=${code ?? 'null'}, signal=${signal ?? 'none'}）`,
       });
     }
-    nvim = null;
+    notifyDesktop();
   });
 
-  nvim = attach({
+  const client = attachManagedNvim({
     proc: nvimProcess,
+    onDisconnect(error) {
+      if (child !== nvimProcess) return;
+      nvim = null; cancelBackendWork();
+      try { store?.flush(); } catch (failure) { reportError(failure); }
+      if (error && !shuttingDown) store?.log('Neovim pipe closed: ' + error.message);
+    },
     options: {
       logger: {
         debug() {},
@@ -171,15 +272,36 @@ async function startNeovim(base = process.env) {
       },
     },
   });
+  nvim = client;
   nvim.on('notification', (method, args) => {
+    if (child !== nvimProcess) return;
+    if (method === 'lazyweb:change') {
+      try { store?.record(args[0]); } catch (error) { reportError(error); }
+    }
+    if (method === 'lazyweb:state-changed') scheduleBufferPublish();
+    if (method === 'lazyweb:clipboard' && clipboard) {
+      const lines = args[0];
+      if (Array.isArray(lines) && lines.every(x => typeof x === 'string')) {
+        lastClipboard = { text: lines.join('\n') + (args[1] === 'V' ? '\n' : ''), type: args[1] };
+        Promise.resolve(clipboard.writeText(lastClipboard.text)).catch(reportError);
+      }
+    }
     if (method === 'redraw') {
       const events = normaliseRedraw(args);
       send('nvim:redraw', { events, revision: ++uiRevision });
       if (events.some(group => group[0] === 'flush')) scheduleBufferPublish();
     }
   });
+  nvim.on('request', async (method, _args, response) => {
+    if (method !== 'lazyweb:clipboard-read') { client.rpcSession.respond(response, 'Unknown request', true); return; }
+    try {
+      const text = (await clipboard?.readText()) || '';
+      const type = text === lastClipboard.text ? lastClipboard.type : 'v';
+      client.rpcSession.respond(response, [(type === 'V' ? text.replace(/\r?\n$/, '') : text).split(/\r?\n/), type]);
+    } catch (error) { reportError(error); client.rpcSession.respond(response, error.message, true); }
+  });
 
-  await nvim.request('nvim_ui_attach', [lastSize.columns, lastSize.rows, {
+  await client.request('nvim_ui_attach', [lastSize.columns, lastSize.rows, {
     rgb: true,
     ext_linegrid: true,
     ext_multigrid: false,
@@ -189,21 +311,67 @@ async function startNeovim(base = process.env) {
     ext_popupmenu: false,
     ext_tabline: false,
   }]);
-  await nvim.request('nvim_exec2', [`augroup LazyWebRenderer
+  await client.request('nvim_exec2', [`augroup LazyWebRenderer
     autocmd!
     autocmd BufWinEnter * setlocal conceallevel=0 concealcursor=
   augroup END
   setlocal conceallevel=0 concealcursor=
   set noshowmode noshowcmd`, { output: false }]);
-  await nvim.request('nvim_exec_lua', [fs.readFileSync(path.join(APP_ROOT, 'runtime', 'images.lua'), 'utf8'), []]);
+  await client.request('nvim_exec_lua', [fs.readFileSync(path.join(APP_ROOT, 'runtime', 'images.lua'), 'utf8'), []]);
+  const apiInfo = await client.request('nvim_get_api_info', []);
+  const protocol = await client.request('nvim_exec_lua', [fs.readFileSync(path.join(APP_ROOT, 'runtime', 'session.lua'), 'utf8'), [apiInfo[0]]]);
+  if (protocol.protocol !== 1) throw new Error('运行时协议不兼容，请修复安装');
+  externalTimer = setInterval(() => {
+    if (nvim === client && !shuttingDown) client.request('nvim_exec_lua', ["if not vim.api.nvim_get_mode().blocking then pcall(vim.cmd.checktime) end", []])
+      .catch(error => { if (nvim === client) reportError(error); });
+  }, 3000);
+  externalTimer.unref?.();
   const profileLabel = spec.profile.name === 'user' ? 'user · 宿主机配置' : `${spec.profile.name} · 隔离环境`;
   send('nvim:status', { level: 'ready', message: `已连接 [${profileLabel}]：${spec.command}` });
   await publishBuffer();
+  if (queuedTargets.length && spec.backend === 'native') {
+    const pending = queuedTargets; queuedTargets = []; await desktop.open(pending);
+  }
+  if (store?.candidates().length && !recovering) {
+    recovering = true;
+    try { await desktop.recover(); } finally { recovering = false; }
+  }
+  notifyDesktop();
+}
+
+async function restartBackend({ repair = false } = {}) {
+  if (restarting) return;
+  restarting = true;
+  try {
+    // Capture all live modified buffers before terminating a still-alive backend.
+    if (nvim) {
+      const previous = nvim;
+      try { await previous.request('nvim_exec_lua', ['_G.lazyweb_session.capture()', []]); }
+      catch (error) { if (previous.rpcSession.connected) throw error; }
+    }
+    store?.flush();
+    const child = nvimProcess;
+    const previous = nvim;
+    nvimProcess = null; nvim = null; cancelBackendWork();
+    previous?.rpcSession.disconnect();
+    if (child) {
+      await new Promise(resolve => { child.once('exit', resolve); child.kill(); setTimeout(resolve, 2000).unref?.(); });
+    }
+    if (repair) runtimeOptions = prepareRuntime(process.resourcesPath, store.directory, { repair: true });
+    store.buffers.clear();
+    store.session = require('node:crypto').randomUUID();
+    send('desktop:reset', {});
+    await startWithErrorDialog();
+  } finally { restarting = false; }
 }
 
 function registerIpc() {
   const trusted = event => windowRef && event.sender === windowRef.webContents
     && event.senderFrame === windowRef.webContents.mainFrame;
+  ipcMain.handle('desktop:action', (event, action, payload) => {
+    if (!trusted(event) || typeof action !== 'string') return { ok: false, message: '无效请求' };
+    return perform(action, payload);
+  });
   const setPreviewLayout = async (event, payload) => {
     if (!trusted(event) || !nvim) return false;
     const accepted = await nvim.request('nvim_exec_lua', [
@@ -225,7 +393,19 @@ function registerIpc() {
         if b ~= p.bufferId or vim.api.nvim_buf_get_changedtick(b) ~= p.changedtick then return vim.NIL end
         return vim.api.nvim_buf_get_name(b)`, [{ bufferId: payload.bufferId, changedtick: payload.changedtick }]]);
       if (filePath == null) return { ok: false, stale: true };
-      return { ok: true, ...await imageLoader.load(filePath, payload.href) };
+      const result = await imageLoader.load(filePath, payload.href);
+      if (result.sourcePath && !watchedImages.has(result.sourcePath)) {
+        if (watchedImages.size >= 256) {
+          const [first, listener] = watchedImages.entries().next().value;
+          fs.unwatchFile(first, listener); watchedImages.delete(first);
+        }
+        const listener = (now, before) => {
+          if (now.mtimeMs !== before.mtimeMs || now.size !== before.size || now.ctimeMs !== before.ctimeMs) send('desktop:invalidate-images', {});
+        };
+        fs.watchFile(result.sourcePath, { persistent: false, interval: 1000 }, listener);
+        watchedImages.set(result.sourcePath, listener);
+      }
+      return { ok: true, ...result };
     } catch (error) {
       const message = error.code === 'ENOENT' ? '找不到图片，请检查相对路径'
         : error.code === 'EACCES' || error.code === 'EPERM' ? '没有读取图片的权限' : error.message;
@@ -233,6 +413,7 @@ function registerIpc() {
     }
   });
   ipcMain.on('nvim:input', async (_event, keys) => {
+    if (!trusted(_event)) return;
     if (!nvim || typeof keys !== 'string' || keys.length > 8192) return;
     try {
       await nvim.request('nvim_input', [keys]);
@@ -242,6 +423,7 @@ function registerIpc() {
   });
 
   ipcMain.on('nvim:resize', async (_event, size) => {
+    if (!trusted(_event)) return;
     const columns = Math.max(20, Math.min(500, Math.floor(Number(size?.columns) || 90)));
     const rows = Math.max(5, Math.min(300, Math.floor(Number(size?.rows) || 30)));
     lastSize = { columns, rows };
@@ -254,6 +436,7 @@ function registerIpc() {
   });
 
   ipcMain.on('nvim:mouse', async (_event, mouse) => {
+    if (!trusted(_event)) return;
     if (!nvim || !mouse) return;
     const button = String(mouse.button || 'left');
     const action = String(mouse.action || 'press');
@@ -270,7 +453,8 @@ function registerIpc() {
     }
   });
 
-  ipcMain.handle('nvim:refresh-buffer', async () => {
+  ipcMain.handle('nvim:refresh-buffer', async event => {
+    if (!trusted(event)) return false;
     forceBufferContent = true;
     await publishBuffer();
     return true;
@@ -299,9 +483,11 @@ async function requestWindowClose() {
           defaultId: 2, cancelId: 2, noLink: true,
         });
         if (response === 2) return;
-        if (response === 0) await nvim.request('nvim_command', ['wall']);
+        if (response === 0 && !await desktop.saveAll()) return;
       }
     }
+    // Closing a disconnected window must retain the crashed backend's copies.
+    if (nvim) store?.discardCurrent();
     closeApproved = true;
     windowRef?.close();
   } catch (error) {
@@ -322,13 +508,20 @@ async function startWithErrorDialog() {
       await startNeovim(base);
       return;
     } catch (error) {
+      // A failure after spawn (e.g. RPC/protocol initialization) must not leave
+      // an orphan backend running while the user retries or repairs the app.
+      const failedChild = nvimProcess;
+      const failedClient = nvim;
+      nvimProcess = null; nvim = null;
+      cancelBackendWork(); failedClient?.rpcSession.disconnect();
+      if (failedChild && !failedChild.killed) failedChild.kill();
       if (!windowRef || windowRef.isDestroyed() || shuttingDown) return;
       send('nvim:status', { level: 'error', message: error.message });
       const canRetry = error.canUseIsolated === true;
       const { response } = await dialog.showMessageBox(windowRef, {
         type: 'error', title: 'Neovim 启动失败',
         message: canRetry ? '系统 Neovim 不可用' : '无法启动嵌入式 Neovim',
-        detail: `${error.message}\n\n请运行 npm run check 检查环境。`,
+        detail: `${error.message}\n\n${app.isPackaged ? '请从“工具”选择修复内置运行时，或复制诊断报告。' : '请运行 npm run check 检查环境。'}`,
         buttons: canRetry ? ['使用内置隔离环境', '取消'] : ['确定'],
         defaultId: 0, cancelId: canRetry ? 1 : 0, noLink: true,
       });
@@ -346,7 +539,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 580,
     backgroundColor: '#0b0f14',
-    title: 'LazyWeb — Neovim Web GUI Demo',
+    title: 'LazyWeb',
     webPreferences: {
       preload: path.join(APP_ROOT, 'preload.cjs'),
       contextIsolation: true,
@@ -361,12 +554,25 @@ function createWindow() {
   });
 
   windowRef.removeMenu();
-  installUiZoom(windowRef.webContents);
+  installUiZoom(windowRef.webContents, process.platform, {
+    initial: store?.settings.zoom || 100,
+    onChange(percent) { if (store) { store.settings.zoom = percent; try { store.save(); } catch (error) { reportError(error); } } },
+  });
+  windowRef.webContents.on('render-process-gone', (_event, details) => {
+    try { store?.flush(); } catch (error) { reportError(error); }
+    store?.log('Renderer stopped: ' + details.reason);
+    dialog.showMessageBox(windowRef, { type: 'error', title: '界面意外退出', message: '未保存内容已保留在恢复副本中。',
+      buttons: ['重新加载界面', '关闭'], defaultId: 0, cancelId: 1 }).then(({ response }) => {
+      if (response === 0) { send('desktop:reset', {}); windowRef.webContents.reload(); }
+      else { closeApproved = true; windowRef.close(); }
+    });
+  });
   windowRef.loadFile(path.join(APP_ROOT, 'renderer', 'index.html'));
   windowRef.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   windowRef.webContents.on('will-navigate', (event) => event.preventDefault());
-  windowRef.webContents.once('did-finish-load', () => {
-    startWithErrorDialog().catch(error => send('nvim:status', { level: 'error', message: error.message }));
+  windowRef.webContents.on('did-finish-load', () => {
+    if (nvim) restartBackend().catch(reportError);
+    else startWithErrorDialog().catch(error => send('nvim:status', { level: 'error', message: error.message }));
   });
   windowRef.on('closed', () => { windowRef = null; });
 }
@@ -376,21 +582,48 @@ const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, argv, cwd) => {
     if (!windowRef) return;
     if (windowRef.isMinimized()) windowRef.restore();
     windowRef.show();
     windowRef.focus();
+    try {
+      const targets = commandLineTargets(argv || [], Boolean(app.isPackaged), cwd);
+      if (targets.length) {
+        if (nvim) perform('open-paths', targets);
+        else queuedTargets.push(...targets);
+      }
+    } catch (error) { reportError(error); }
   });
 
   registerIpc();
 
   app.whenReady().then(() => {
+    const dataDirectory = app.getPath ? app.getPath('userData') : path.join(APP_ROOT, 'work', 'desktop-test');
+    store = new SessionStore(dataDirectory);
+    store.onError = error => reportError(new Error(`恢复副本写入失败：${error.message}`));
+    if (app.isPackaged) runtimeOptions = prepareRuntime(process.resourcesPath, dataDirectory);
+    desktop = new DesktopActions({ client: () => nvim, window: () => windowRef, dialog, shell, store,
+      notify: notifyDesktop, isNative: () => currentSpec?.backend !== 'wsl' });
     createWindow();
+    if (Menu) {
+      const item = (label, action, accelerator) => ({ label, accelerator, click: () => perform(action) });
+      Menu.setApplicationMenu(Menu.buildFromTemplate([
+        { label: '文件', submenu: [item('新建', 'new', 'Ctrl+Shift+N'), item('打开文件…', 'open-file', 'Ctrl+Shift+O'),
+          item('打开文件夹…', 'open-folder', 'Ctrl+Alt+O'), { type: 'separator' }, item('保存', 'save', 'Ctrl+S'),
+          item('另存为…', 'save-as', 'Ctrl+Shift+S'), item('全部保存', 'save-all'), item('重命名…', 'rename'),
+          item('移入回收站…', 'trash'), { type: 'separator' }, { label: '退出', click: () => app.quit() }] },
+        { label: '编辑', submenu: [item('复制选区', 'copy', 'Ctrl+Shift+C'), item('剪切选区', 'cut', 'Ctrl+Shift+X'),
+          item('粘贴', 'paste', 'Ctrl+Shift+V')] },
+        { label: '工具', submenu: [item('恢复未保存副本…', 'recover'), item('重新连接 Neovim', 'reconnect'),
+          item('修复内置运行时（保留配置与备份）', 'repair'), item('打开配置目录', 'config-folder'), item('打开恢复与日志目录', 'data-folder'), item('清除图片缓存', 'clear-cache')] },
+        { label: '帮助', submenu: [item('复制诊断报告', 'diagnostics'), item('查看发布版本', 'updates'), item('关于', 'about')] },
+      ]));
+    }
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });
-  });
+  }).catch(error => { dialog.showErrorBox?.('LazyWeb 启动失败', error.message); app.quit(); });
 }
 
 app.on('before-quit', event => {
@@ -400,7 +633,10 @@ app.on('before-quit', event => {
     return;
   }
   shuttingDown = true;
-  clearTimeout(bufferTimer);
+  cancelBackendWork();
+  nvim?.rpcSession.disconnect();
+  try { store?.flush(); } catch (error) { store?.log(error.message); }
+  for (const [file, listener] of watchedImages) fs.unwatchFile(file, listener);
   if (nvimProcess && !nvimProcess.killed) nvimProcess.kill();
 });
 
@@ -410,3 +646,4 @@ app.on('window-all-closed', () => {
 
 // Main-process integration tests only; not exposed through preload or IPC.
 module.exports.getNvimForTest = () => nvim;
+module.exports.getDesktopForTest = () => desktop;

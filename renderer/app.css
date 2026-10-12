@@ -496,3 +496,9 @@ body {
   font-weight: 100 900;
   font-display: swap;
 }
+/* Desktop actions share the editor's palette; native file dialogs own paths. */
+.home-dialog { padding: 24px; max-width: min(720px, 90vw); }
+.home-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.recent-items { display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow: auto; }
+.recent-item { text-align: left; border: 1px solid #45475a; color: #cdd6f4; background: #181825; padding: 8px; border-radius: 5px; overflow-wrap: anywhere; cursor: pointer; }
+#desktop-message { position: fixed; bottom: 35px; left: 20px; right: 20px; z-index: 50; background: #313244; color: #f9e2af; padding: 12px; border-radius: 5px; white-space: pre-wrap; }

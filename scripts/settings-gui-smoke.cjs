@@ -1,4 +1,5 @@
 'use strict';
+const guiResult = require('./gui-test-result.cjs');
 // Real Electron modal/settings smoke test. Uses a disposable profile and file.
 const { app } = require('electron');
 const fs = require('node:fs');
@@ -12,7 +13,7 @@ fs.writeFileSync(fixture, '# 字体测试\n\nText $E=mc^2$\n\nEdit here\n');
 process.env.LAZYWEB_START_FILE = fixture;
 process.env.LAZYWEB_PROFILE = 'clean';
 process.env.LAZYWEB_TEST_MODE = '1';
-app.setPath('userData', path.join(output, 'profile'));
+app.setPath('userData', guiResult.freshProfile(output));
 const report = path.join(output, 'report.txt');
 const log = text => fs.appendFileSync(report, text + '\n');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -55,6 +56,7 @@ async function run() {
   fs.writeFileSync(path.join(output, 'settings-dialog.png'), (await win.webContents.capturePage()).toPNG());
   await evaluate("document.querySelector('.settings-close').click()");
   log('PASS real settings dialog, live Canvas/grid update, persistence and screenshot');
+  guiResult.pass();
 }
 
 app.on('browser-window-created', (_event, created) => {

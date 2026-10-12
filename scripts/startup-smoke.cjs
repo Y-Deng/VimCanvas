@@ -23,7 +23,7 @@ process.on('exit', code => {
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function exerciseRecovery(accept) {
-  const statuses = [], dialogs = [], children = [], commands = [];
+  const statuses = [], dialogs = [], children = [], commands = [], buffers = [], redraws = [];
   const watchdog = setTimeout(() => {
     log('FAIL startup test timed out: ' + JSON.stringify({ accept, statuses, dialogs, commands }));
     for (const child of children) if (child.pid && child.exitCode === null) child.kill();
@@ -34,7 +34,11 @@ async function exerciseRecovery(accept) {
     constructor() {
       super(); win = this;
       this.webContents = new EventEmitter();
-      this.webContents.send = (channel, payload) => { if (channel === 'nvim:status') statuses.push(payload); };
+      this.webContents.send = (channel, payload) => {
+        if (channel === 'nvim:status') statuses.push(payload);
+        if (channel === 'nvim:buffer') buffers.push(payload);
+        if (channel === 'nvim:redraw') redraws.push(payload);
+      };
       this.webContents.setWindowOpenHandler = () => {};
       this.webContents.setZoomFactor = factor => { this.zoomFactor = factor; };
     }
@@ -44,6 +48,7 @@ async function exerciseRecovery(accept) {
     close() { this.emit('closed'); }
   }
   const app = new EventEmitter();
+  app.getPath = () => path.join(fixture, accept ? 'accepted-profile' : 'cancelled-profile');
   app.requestSingleInstanceLock = () => true;
   app.whenReady = () => Promise.resolve();
   app.quit = () => {};
@@ -62,7 +67,7 @@ async function exerciseRecovery(accept) {
         const child = spawn(command, ['--headless', ...args], options);
         children.push(child); return child;
       } } : realRequire(name),
-    module: { exports: {} }, __dirname: root, console, setTimeout, clearTimeout,
+    module: { exports: {} }, __dirname: root, console, setTimeout, clearTimeout, setInterval, clearInterval,
     process: { env, argv: [process.execPath, main], platform: process.platform },
   });
   try {
@@ -105,6 +110,17 @@ async function exerciseRecovery(accept) {
       }
       await client.request('nvim_input', ['<Esc>']);
       log('PASS production zoom interception with real LazyVim in Normal/Insert; buffer and mode unchanged');
+      await client.request('nvim_exec_lua', ['vim.api.nvim_set_current_buf(vim.api.nvim_create_buf(true, false))', []]);
+      await client.request('nvim_input', ['i']);
+      await wait(80);
+      await client.request('nvim_exec_lua', ["vim.snippet.expand('math.abs(${1:x})$0')", []]);
+      for (let i = 0; i < 100 && buffers.at(-1)?.mode !== 's'; i++) await wait(20);
+      assert.equal(buffers.at(-1)?.mode, 's', 'Select mode must reach the renderer without another keystroke');
+      assert.equal(redraws.at(-1).events.at(-1)[0], 'flush', 'native mode transition completes its UI frame');
+      await client.request('nvim_input', ['<Esc>']);
+      for (let i = 0; i < 100 && buffers.at(-1)?.mode !== 'n'; i++) await wait(20);
+      assert.equal(buffers.at(-1)?.mode, 'n');
+      log('PASS real LazyVim snippet Select/Normal mode synchronization and completed UI flush');
       // Finally shuts down through the main-process before-quit path, stopping
       // snapshot timers before closing the pipe (no artificial :qa! race).
       log('PASS production startup: missing system Neovim -> explicit recovery -> real isolated LazyVim');

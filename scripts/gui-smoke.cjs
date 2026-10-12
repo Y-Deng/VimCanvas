@@ -1,4 +1,5 @@
 'use strict';
+const guiResult = require('./gui-test-result.cjs');
 
 // Full Electron + native Neovim integration test. Edit only a disposable copy.
 const { app, dialog } = require('electron');
@@ -15,7 +16,7 @@ fs.writeFileSync(fixture, original + '\n');
 process.env.LAZYWEB_START_FILE = fixture;
 process.env.LAZYWEB_PROFILE = 'clean';
 process.env.LAZYWEB_TEST_MODE = '1';
-app.setPath('userData', path.join(output, 'profile'));
+app.setPath('userData', guiResult.freshProfile(output));
 const report = [];
 const log = message => {
   report.push(message);
@@ -54,7 +55,7 @@ async function run(win) {
     await waitFor(`![...document.querySelectorAll('.inline-block')].some(e => +e.dataset.startLine <= ${line} && +e.dataset.endLine >= ${line})`, 'source uncovered at line ' + line);
   };
   const screenshot = async name => fs.writeFileSync(path.join(output, name + '.png'), (await win.webContents.capturePage()).toPNG());
-  await evaluate(`window.__qaModes=[];window.__qaEvents=[];window.__qaErrors=[];window.addEventListener('error',e=>window.__qaErrors.push(e.message)); window.lazyweb.onRedraw(b => { window.__qaEvents.push(b); const events=b.events||b; window.__qaModes.push(...(typeof events[0]==='string' ? [events] : events).filter(e=>e[0]==='mode_change')); }); window.lazyweb.onBuffer(b => { window.__qaBuffer = {...window.__qaBuffer,...b}; }); window.lazyweb.refreshBuffer();`);
+  await evaluate(`window.__qaModes=[];window.__qaEvents=[];window.__qaErrors=[];window.addEventListener('error',e=>window.__qaErrors.push(e.message)); window.lazyweb.onRedraw(b => { window.__qaEvents.push(b); const events=b.events||b; window.__qaModes.push(...(typeof events[0]==='string' ? [events] : events).filter(e=>e[0]==='mode_change')); }); window.lazyweb.onBuffer(() => { window.__qaBuffer = window.__lazywebTest.buffer(); }); window.lazyweb.refreshBuffer();`);
   await waitFor(`window.__qaBuffer?.text && document.querySelector('#mode-status').textContent === 'NORMAL'`, 'initial real backend + NORMAL');
   await waitFor(`document.querySelector('.inline-mermaid svg text')?.textContent.length > 0`, 'Mermaid visible text labels');
   await evaluate(`document.querySelector('#nvim-canvas').focus()`);
@@ -184,6 +185,7 @@ async function run(win) {
       assert(fs.readFileSync(fixture, 'utf8').includes('close-test'));
       log('PASS save-and-close verified on disk');
       log('PASS all full-GUI checks');
+      guiResult.pass();
     } catch (error) { testFailed = true; log('FAIL ' + error.message); }
     completed = true;
   });

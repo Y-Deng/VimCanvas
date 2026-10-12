@@ -13,8 +13,11 @@ function backendProfile(base = process.env, backend = 'native', options = {}) {
   }
   // Keep the existing LazyVim directory so installed plugins need no migration.
   // The clean troubleshooting profile gets its own state and cache as well.
-  const home = path.join(projectRoot, 'vendor', name === 'clean' ? 'clean' : 'lazyvim');
-  const initFile = path.join(home, 'config', 'nvim', 'init.lua');
+  const home = options.profileHome
+    ? path.join(options.profileHome, name === 'clean' ? 'clean' : 'lazyvim')
+    : path.join(projectRoot, 'vendor', name === 'clean' ? 'clean' : 'lazyvim');
+  const configRoot = options.userConfig ? path.dirname(options.userConfig) : path.join(home, 'config');
+  const initFile = path.join(configRoot, 'nvim', 'init.lua');
   if (name === 'lazyvim' && !fs.existsSync(initFile)) {
     throw new Error('项目隔离的 LazyVim 配置缺失：' + initFile
       + '\n请运行 node scripts/restore-lazyvim-config.cjs 恢复配置，再运行 npm run lazyvim -- --headless "+Lazy! restore" +qa 安装插件。'
@@ -28,7 +31,7 @@ function backendProfile(base = process.env, backend = 'native', options = {}) {
   }
   if (name !== 'user') {
     Object.assign(env, {
-      XDG_CONFIG_HOME: path.join(home, 'config'), XDG_DATA_HOME: path.join(home, 'data'),
+      XDG_CONFIG_HOME: configRoot, XDG_DATA_HOME: path.join(home, 'data'),
       XDG_STATE_HOME: path.join(home, 'state'), XDG_CACHE_HOME: path.join(home, 'cache'),
       XDG_CONFIG_DIRS: path.join(home, 'config-dirs'), XDG_DATA_DIRS: path.join(home, 'data-dirs'),
       NVIM_APPNAME: 'nvim',

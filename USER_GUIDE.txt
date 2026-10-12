@@ -1,0 +1,50 @@
+LazyWeb 1.0 release candidate (Windows x64)
+
+Install: Run the Setup executable, or unzip the portable ZIP and run LazyWeb.exe.
+Node.js, system Neovim and a host LazyVim configuration are not required.
+The core editor runs offline. Optional language servers need a separate install.
+
+Open: Click 文件与项目, choose 打开文件 / 打开项目文件夹, or drop paths onto the window.
+Command line: LazyWeb.exe "C:\path with spaces\notes.md"
+A second invocation opens files in the existing window. A folder becomes the project cwd.
+Existing .cmd scripts remain developer launchers, requiring Node and the repository dependencies.
+
+Editing: hjkl navigation, i Insert, Esc Normal, u undo, :w save.
+The cursor's rich content block shows its original source; move away to see the preview.
+Complex splits/popups use the original Neovim grid. LaTeX preview is Beta, not a TeX compiler.
+
+GUI shortcuts reserved by this application:
+Ctrl+Shift+N new; Ctrl+Shift+O open; Ctrl+Alt+O folder.
+Ctrl+S save; Ctrl+Shift+S save as.
+Ctrl+Shift+C/X copy/cut Visual selection; Ctrl+Shift+V paste.
+The Neovim +/* registers bridge the system clipboard. Other Neovim Ctrl mappings are preserved.
+Ctrl++ / Ctrl+- zoom; Ctrl+0 reset. Saved zoom is restored after restart.
+
+Recovery: Modified ordinary file buffers are copied to the local recovery directory on a
+500 ms target interval while the app is running (a busy process or slow disk may delay it).
+A sudden crash may lose recent input. This is not a backup of the original files.
+Saving to disk still matters. Automatic restore skips invalid records and JSON records
+over 64 MiB; these files are kept in the recovery directory for manual inspection.
+On restart, choose 恢复副本. Recovery opens new unsaved buffers and never overwrites originals.
+Save recovered buffers with the GUI 保存 / 另存为 action to choose a destination.
+Tools -> 打开恢复与日志目录 shows recovery files and the bounded diagnostic log.
+Explicitly discarding modifications when closing removes current-session recovery copies.
+Copies deferred with 下次再说 remain available. Uninstall keeps user configuration/recovery.
+
+Configuration: Tools -> 打开配置目录. Edit lua/config/keymaps.lua and options.lua.
+Installed builds store configuration under the application user-data directory, separate
+from system Neovim. Upgrades preserve existing config files. Runtime data is versioned.
+Reconnection offers recovery of modified buffers before opening a fresh backend.
+Display settings include editor/preview fonts and sizes and format enable switches.
+
+Images: Use local paths under the saved document directory. Files are observed for changes.
+URLs, shares and paths outside the document directory are intentionally not loaded in v1.
+
+Diagnostics: 文件与项目 -> 复制诊断, or Help -> 复制诊断报告.
+The report contains system versions and local paths but not document contents.
+No document upload, telemetry, payment, account or background update service is included.
+查看发布版本 opens the existing GitHub Releases page using the default browser.
+
+Release status: This build is RC, not stable v1.0 until all gates in RELEASE_PLAN.txt pass.
+The installer is unsigned. System trust prompts may appear. See RELEASE_VALIDATION.txt for
+actual test evidence and outstanding real-machine acceptance checks.

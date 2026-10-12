@@ -1,4 +1,5 @@
 'use strict';
+const guiResult = require('./gui-test-result.cjs');
 // Dedicated Electron + real Neovim image regression. No user files are edited.
 const { app } = require('electron');
 const fs = require('node:fs');
@@ -16,7 +17,7 @@ fs.writeFileSync(fixture, source + '\n');
 process.env.LAZYWEB_START_FILE=fixture;
 process.env.LAZYWEB_PROFILE='clean';
 process.env.LAZYWEB_TEST_MODE='1';
-app.setPath('userData', path.join(output,'profile'));
+app.setPath('userData', guiResult.freshProfile(output));
 const report=[`START ${new Date().toISOString()} LazyWeb ${require('../package.json').version}`];
 const log = s => {report.push(s);fs.writeFileSync(path.join(output,'report.txt'),report.join('\n'));};
 const delay = ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -37,7 +38,7 @@ async function run(win) {
   const nvim=()=>require('../main.cjs').getNvimForTest();
   const command=cmd=>nvim().request('nvim_command',[cmd]);
   const input=keys=>evaluate(`window.lazyweb.input(${JSON.stringify(keys)})`);
-  await evaluate(`window.__imageBuffer={};window.__imageErrors=[];window.addEventListener('error',e=>window.__imageErrors.push(e.message));window.lazyweb.onBuffer(b=>window.__imageBuffer={...window.__imageBuffer,...b});window.lazyweb.refreshBuffer();`);
+  await evaluate(`window.__imageBuffer={};window.__imageErrors=[];window.addEventListener('error',e=>window.__imageErrors.push(e.message));window.lazyweb.onBuffer(()=>window.__imageBuffer=window.__lazywebTest.buffer());window.lazyweb.refreshBuffer();`);
   await wait(`window.__imageBuffer.text?.includes('# Images')`,'real Markdown buffer');
   await wait(`document.querySelector('.inline-image img')?.naturalWidth===960`,'SVG decoded in Chromium');
   const before=await evaluate('window.__imageBuffer.changedtick');
@@ -67,6 +68,7 @@ async function run(win) {
   assert.deepEqual(await evaluate('window.__imageErrors'),[]);
   assert.equal(fs.readFileSync(fixture,'utf8'),source+'\n');
   log('PASS all image GUI checks');
+  guiResult.pass();
 }
 app.on('browser-window-created',(_event,win)=>{
   testWindow=win;
