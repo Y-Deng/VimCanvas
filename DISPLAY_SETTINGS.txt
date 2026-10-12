@@ -1,0 +1,44 @@
+LazyWeb — 图形化显示设置
+日期：2026-10-12
+
+使用
+1. 重启 Demo 后，点击顶栏右侧“显示设置”。
+2. 可调整源码等宽字体、源码字号、行高、Markdown/LaTeX 字体和预览字号。
+3. 输入或拖动时实时预览；“取消”恢复打开面板前的设置，“保存设置”持久化。
+4. “恢复默认”先恢复面板中的默认值，点击“保存设置”后永久保存。
+
+默认值
+- 源码主字体：Cascadia Mono
+- 源码字号：14 px
+- 行高：19 px
+- 富预览主字体：Segoe UI
+- 富预览字号：13 px
+
+行为边界
+- 源码区域由单个 Neovim Canvas 网格绘制，所以源码字体也影响 Explorer、状态栏、
+  补全菜单、终端和插件窗口；当前不支持给单个 buffer 使用不同的源码字体。
+- Markdown/LaTeX 字体只影响 Web 富预览；代码片段继续使用源码等宽字体。
+- 为避免字符被固定网格裁切，行高不会低于源码字号或预览字号加 2 px。
+- 输入未安装的字体时 Chromium 会按候选栈回退，不会下载字体。
+- 设置保存在当前 LazyWeb 页面自己的 localStorage，不修改文件内容、系统字体或
+  宿主 Neovim 配置。Ctrl+加减号仍是独立的整页临时缩放。
+
+实现
+- src/display-settings.cjs：默认值、范围校验、字体名清洗与持久化。
+- renderer/index.html：设置按钮、模态面板、字体建议和实时样例。
+- src/renderer.js：更新 Canvas 字体度量、行高、网格尺寸、光标/鼠标坐标、
+  CSS 变量与 Mermaid 字体，并在字体加载完成后再次校准。
+- renderer/app.css：面板样式和 Markdown/LaTeX 响应式字号。
+
+验证
+- npm run test:settings：设置边界、恶意字体值清洗、存取失败回退与持久化。
+- npm run test:renderer-state：生产渲染器中的 CSS、Canvas、网格与既有预览回归。
+- npm run test:settings-gui：真实 Electron 面板交互、实时预览、保存和截图。
+
+当前验证结果
+- 设置值清洗、范围限制和 localStorage 持久化测试通过。
+- 生产渲染器状态测试通过，包括字体变化后的 Canvas 网格重算。
+- Markdown、LaTeX、图片、缩放和行内预览回归测试通过。
+- 当前 Codex 执行宿主中的 Electron 在载入 GUI 测试脚本前即退出（退出码 1），
+  因此未生成设置面板截图；需要在正常桌面会话中运行
+  npm run test:settings-gui，或启动 Demo 后人工完成一次视觉验收。

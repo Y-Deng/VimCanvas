@@ -13,6 +13,10 @@
 
 验证命令：`npm run test:zoom`、`npm run test:renderer-state`、`npm run test:startup`。实机 GUI 验证入口：`npm run test:zoom-gui`。本环境 Electron 在加载测试程序前退出，桌面画面仍须实机验证，详见 [UI_ZOOM.txt](UI_ZOOM.txt)。
 
+## 图形化显示设置
+
+顶栏右侧“显示设置”可修改源码等宽字体、源码字号/行高，以及 Markdown/LaTeX 预览字体和字号。输入或拖动时实时预览；取消会恢复打开面板前的值，保存后下次启动继续使用，也可一键恢复默认值。字体设置会重算 Canvas 网格、光标和鼠标坐标，不修改文档、系统字体或 Neovim 配置；源码字体会同时影响 Explorer 和插件窗口。详细边界与测试见 [DISPLAY_SETTINGS.txt](DISPLAY_SETTINGS.txt)。
+
 ## 0.3.1 隔离启动与启动恢复
 
 默认仅使用项目内 Neovim 与隔离的 LazyVim 配置，不回退到宿主配置。`START_DEMO.cmd` 清除影响启动的遗留环境覆盖；高级用户可显式选择 `START_SYSTEM_NVIM.cmd` 使用宿主程序/配置。系统程序不存在时，错误对话框提供“使用内置隔离环境”，只有用户选择后才重试。
@@ -132,10 +136,13 @@ npm start -- C:\path\to\notes.md
 - 首次打开 Lua 文件需等待几秒建立索引；`Ctrl+Space` 触发补全，`Ctrl+n/p` 选择，`Ctrl+y` 接受。函数参数片段会进入 `SELECT` 模式，直接输入即可替换占位符。
 - `vendor/tools/bin` 包含 fd、ripgrep、tree-sitter、fzf、lazygit，仅注入 Demo 子进程 PATH。
 - 内置 Nerd Symbols 字体只用于 Demo，不安装到系统。
+- 已从另一套 LazyVim 配置迁移不需要新增插件的选项、键位及现有插件覆盖；待审核插件与兼容性说明见 [LAZYVIM_CONFIG_IMPORT_REVIEW.txt](LAZYVIM_CONFIG_IMPORT_REVIEW.txt)。
 
 `Space u z` 打开的 Snacks 禅模式支持原位 Markdown、KaTeX 和 Mermaid 渲染；光标进入内容块显示源码，鼠标点击和窗口缩放按居中编辑区域定位。0.2.1 修复了把禅模式误认为普通浮窗而禁用渲染，以及鼠标点击误落到底层窗口的问题。
 
-普通分屏或插件菜单出现时 Web 覆盖层仍会暂时隐藏，显示 Neovim 原生网格，避免遮住菜单。禅模式的父窗口和背景层不再触发此回退；但位于禅窗口上方的 which-key、补全、通知等仍受遮挡保护。这不是通用多窗口富文本合成。
+在右侧文件编辑区操作时，左侧 Explorer 及其内部输入框、列表不会关闭预览；新建且尚未保存的 `.md` 文件也直接根据缓冲区内容渲染。光标所在块显示源码，移出该块后恢复预览。
+
+两个文件编辑窗口的普通分屏，或覆盖编辑区的插件菜单出现时，Web 覆盖层仍会暂时隐藏，显示 Neovim 原生网格。禅模式的父窗口和背景层不触发此回退；位于禅窗口上方的 which-key、补全、通知等仍受遮挡保护。这不是通用多窗口富文本合成。
 
 默认隔离策略：
 
@@ -207,8 +214,8 @@ npm start
 
 - 目前只实现单网格，浮动窗口仍绘制在 Neovim 的主合成网格中；
 - 尚未实现系统剪贴板桥、Windows 原生文件对话框、拖放、多标签 Web GUI、LSP 专用 Web 面板；LazyVim 的原生文件选择器、bufferline 和 LSP 浮窗可用；
-- 单窗口行内层按 `screenpos` / `nvim_win_text_height` 定位，软换行不再假定一源码行等于一屏幕行；
-- 普通分屏、插件浮窗、补全弹窗出现时暂时使用原生字符网格；Snacks 禅模式已单独适配。折叠或只有部分可见的块保留源码，尚未实现通用多窗口 Web 合成；
+- 当前编辑区的行内层按 `screenpos` / `nvim_win_text_height` 定位，支持 Explorer 侧栏，软换行不再假定一源码行等于一屏幕行；
+- 两个文件编辑窗口的分屏、覆盖编辑区的插件浮窗或补全弹窗出现时暂时使用原生字符网格；Snacks 禅模式已单独适配。折叠或只有部分可见的块保留源码，尚未实现通用多窗口 Web 合成；
 - Neovim 网格行高固定，较大的 Mermaid/公式会缩放到原源码块占用的行高内；
 - 光标移动已复用内容缓存，但每次文本编辑仍发送、解析整个 buffer；超大文档连续输入仍需后续增量文本同步和增量 AST；
 - 鼠标拖选和所有稀有 UI protocol 事件还需要补齐；
@@ -232,6 +239,7 @@ npm run test:startup
 npm run test:protocol
 npm run test:preview
 npm run test:inline
+npm run test:markdown
 npm run test:cache
 npm run test:renderer-state
 npm run test:images
@@ -246,6 +254,8 @@ npm run test:performance
 `test:isolation` 在项目 `work` 下构造模拟宿主配置，验证缺失时停止启动、显式系统/WSL 选择和环境变量清理；用真实 Neovim 检查默认/clean 的配置、数据、缓存、日志、运行时/插件搜索目录，以及显式 user 模式确实加载模拟宿主配置。测试不读取或修改真实宿主 Neovim 配置。
 
 `test:startup` 在 Windows 实际执行三个 `.cmd` 入口的测试副本，检查继承旧设置时的模式选择。另用 Electron 外壳替身执行生产 `main.cjs`，验证系统程序缺失后的取消，以及用户选择恢复后加载真实内置 Neovim/LazyVim；不等同于原生窗口视觉验收。
+
+`test:markdown` 使用真实 LazyVim，验证从空白、从未保存的 Markdown 缓冲区开始输入，Explorer 打开时的预览许可与坐标、行内及块级 KaTeX、光标显示源码与恢复、虚拟行及弹窗保护；测试不会写入用户文件。`test:renderer-state` 另覆盖逐字符输入后的 DOM 生成及解析失败后的自动恢复。
 
 `test:gui` 固定使用无插件配置；`test:lazyvim` 使用真实 LazyVim，独立测试 which-key、Snacks 搜索与 Explorer、Lua LSP、Blink、Noice、Lazy 管理器和 Markdown 富渲染。也覆盖禅模式进出、点击公式显示源码、插入/撤销、上层菜单遮挡保护和窄窗口缩放。结果见 `LAZYVIM_COMPATIBILITY.txt` 和 `qa-lazyvim`。所有测试编辑仅限工作区副本。
 

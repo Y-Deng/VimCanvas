@@ -17,22 +17,34 @@ function paragraphImages(token) {
 }
 
 function collectInlineBlocks(text, tokens) {
+  // Marked normalizes CRLF before tokenizing and can intentionally omit source
+  // constructs such as duplicate reference definitions. Locate each visible
+  // token in the normalized source instead of assuming token.raw values are
+  // contiguous. The old assumption could drift by a line during editing and
+  // make the whole document fail source-range validation.
+  const normalizedText = String(text || '').replace(/\r\n?/g, '\n');
   const blocks = [];
   let searchOffset = 0;
   let searchLine = 0;
 
   for (const token of tokens) {
     if (!token || typeof token.raw !== 'string' || token.raw.length === 0) continue;
-    let foundAt = text.indexOf(token.raw, searchOffset);
-    if (foundAt < 0) foundAt = searchOffset;
-    searchLine += newlineCount(text.slice(searchOffset, foundAt));
+    // Whitespace tokens are lexer bookkeeping. Let the next content token
+    // account for the exact source gap, including omitted definitions.
+    if (token.type === 'space') continue;
+    const raw = token.raw.replace(/\r\n?/g, '\n');
+    const foundAt = normalizedText.indexOf(raw, searchOffset);
+    // Extensions may synthesize token text. Never invent a source range for
+    // such a token; leaving its source visible is the safe fallback.
+    if (foundAt < 0) continue;
+    searchLine += newlineCount(normalizedText.slice(searchOffset, foundAt));
     const start = searchLine;
-    const visibleRaw = token.raw.replace(/\n+$/g, '');
+    const visibleRaw = raw.replace(/\n+$/g, '');
     const end = start + newlineCount(visibleRaw);
-    searchOffset = foundAt + token.raw.length;
-    searchLine += newlineCount(token.raw);
+    searchOffset = foundAt + raw.length;
+    searchLine += newlineCount(raw);
 
-    if (token.type === 'space' || visibleRaw.trim().length === 0) continue;
+    if (visibleRaw.trim().length === 0) continue;
     const isMermaid = token.type === 'code' && /^mermaid(?:\s|$)/i.test(token.lang || '');
     const images = paragraphImages(token);
     const kind = images.length ? 'image' : isMermaid ? 'mermaid'

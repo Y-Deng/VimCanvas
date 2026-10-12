@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+
+# Force UTF-8 when a WSL Neovim sends text to the Windows clipboard.
+powershell.exe -NoProfile -Command \
+  "[Console]::InputEncoding = [System.Text.Encoding]::UTF8; Set-Clipboard ([Console]::In.ReadToEnd())"

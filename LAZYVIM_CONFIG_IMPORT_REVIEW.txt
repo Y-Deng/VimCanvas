@@ -1,0 +1,49 @@
+LazyWeb — 外部 LazyVim 配置迁移与插件审核
+检查日期：2026-10-12
+来源：C:\Users\DengYongjie\Desktop\Example folder\nvim
+
+一、已迁移（不下载新插件）
+- 2 空格缩进、expandtab、autoindent，并关闭 smartindent/cindent。
+- kj 退出插入模式；Space+o/i 跳转历史；V 进入块选择；gh/gl 跳转行首/行尾。
+- gd/gD/gr/gi/K LSP 键位；Space+ft 浮动终端；Space+y/p/P 系统剪贴板。
+- Blink 已有插件的 Tab/Shift+Tab 补全、snippet 跳转和闭合符号越过规则。
+- Treesitter 已有插件关闭 indent；显式保持 Neo-tree 禁用（Demo 继续使用 Snacks Explorer）。
+- clangd 配置改成自动探测：Windows 优先使用 Program Files/LLVM/bin/clangd.exe，
+  其他环境回退到 PATH 中的 clangd 或 clangd-18；mason=false，不会自动下载工具。
+- WSL 剪贴板脚本已保留并加平台保护；Windows 本机不会覆盖其原生剪贴板 provider。
+
+二、等待审核，当前未加入 Demo、未修改 lazy-lock.json
+
+1. 3rd/image.nvim
+   来源配置用途：Sixel 图片、HTML/CSS/Neorg 图片，以及把 PDF 页转成 PNG。
+   附加依赖：终端 Sixel 支持、pdfinfo、ImageMagick convert。
+   风险/建议：不建议加入。Demo 已由 Web 层原位渲染 Markdown 图片；Electron 网格不是
+   Sixel 终端，重复渲染会与当前 Web 覆盖层冲突。PDF 功能可另做 Web 预览插件。
+
+2. Y-Deng/math-conceal.nvim（fix/typst-conceal-bugs 分支）
+   来源配置用途：数学符号 conceal；当前来源配置 ft={}，实际上没有对任何文件类型启用。
+   附加依赖：Rust/Cargo 构建 service/Cargo.toml。
+   风险/建议：不建议按原样加入。当前 Demo 对公式采用 Web/KaTeX 原位渲染，并要求
+   光标所在块显示源码；conceal/extmark 可能与光标定位和覆盖层重复。
+
+3. nickjvandyke/opencode.nvim
+   来源配置用途：连接 http://localhost:4096 的 OpenCode 服务，提供 Space+co... 键位。
+   附加依赖：opencode CLI/本地服务；Snacks 已在 Demo 中，无需另装。
+   风险/建议：可选。只有确定使用 OpenCode 服务后再加入，避免产生无效键位和连接错误。
+
+4. voldikss/vim-mma
+   来源配置用途：Mathematica/Wolfram（mma/wl/wls/m）语法与文件类型支持。
+   附加依赖：无独立系统工具。
+   风险/建议：低风险、可选；如果需要编辑 Wolfram 文件，可以批准加入。
+
+三、来源中存在但没有实际生效的项目
+- lua/plugins/nvim-autopairs.lua 最终 return {}，未安装 nvim-autopairs；Demo 已使用 mini.pairs。
+- lua/plugins/example.lua 顶部直接 return {}，只是 Starter 示例。
+- lua/config/tex.lua 没有被 init.lua require，因此来源配置中也未加载；若启用还需要
+  Zathura、SyncTeX、固定的 build/<name>.pdf 路径和带 --listen 的 Neovim。
+
+四、未直接覆盖的核心文件
+- 没有复制旧版 lazy.lua、lazyvim.json 或 lazy-lock.json。Demo 的 LazyVim 16.0.1、
+  Windows 长路径/隔离缓存适配和 32 个已验证插件锁继续保留。
+- 来源 init.lua 中已弃用式的 require("lspconfig").clangd.setup(...) 已替换为 LazyVim
+  插件规格中的跨平台探测配置；本机使用已有 LLVM clangd，不要求 clangd-18 这个名称。

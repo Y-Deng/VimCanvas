@@ -8,6 +8,13 @@ import { version } from '../package.json';
 import { InlineDocumentCache, BufferSnapshotStore } from './render-cache.cjs';
 import { createPreviewRegistry } from './preview-providers.cjs';
 import {
+  DEFAULT_DISPLAY_SETTINGS,
+  fontFamilyStack,
+  loadDisplaySettings,
+  normalizeDisplaySettings,
+  saveDisplaySettings,
+} from './display-settings.cjs';
+import {
   effectiveBottomLine,
   modeCategory,
   shouldRenderInlineBlock,
@@ -15,28 +22,34 @@ import {
 
 marked.use({ gfm: true, breaks: false });
 marked.use(markedKatex({ throwOnError: false, nonStandard: true }));
-mermaid.initialize({
-  startOnLoad: false,
-  securityLevel: 'strict',
-  htmlLabels: false,
-  theme: 'dark',
-  fontFamily: 'Segoe UI, sans-serif',
-  flowchart: { htmlLabels: false, useMaxWidth: true },
-  themeVariables: {
-    background: '#11111b',
-    primaryColor: '#24273a',
-    primaryTextColor: '#cad3f5',
-    primaryBorderColor: '#8aadf4',
-    lineColor: '#8bd5ca',
-    secondaryColor: '#363a4f',
-    tertiaryColor: '#1e2030',
-  },
-});
+let displaySettings = loadDisplaySettings(window.localStorage);
+
+function configureMermaid(fontFamily) {
+  mermaid.initialize({
+    startOnLoad: false,
+    securityLevel: 'strict',
+    htmlLabels: false,
+    theme: 'dark',
+    fontFamily: fontFamilyStack(fontFamily, ['Segoe UI', 'sans-serif']),
+    flowchart: { htmlLabels: false, useMaxWidth: true },
+    themeVariables: {
+      background: '#11111b',
+      primaryColor: '#24273a',
+      primaryTextColor: '#cad3f5',
+      primaryBorderColor: '#8aadf4',
+      lineColor: '#8bd5ca',
+      secondaryColor: '#363a4f',
+      tertiaryColor: '#1e2030',
+    },
+  });
+}
+configureMermaid(displaySettings.previewFontFamily);
 
 const canvas = document.querySelector('#nvim-canvas');
 const canvasShell = document.querySelector('#canvas-shell');
 const imeInput = document.querySelector('#ime-input');
 const statusElement = document.querySelector('#connection-status');
+const previewStatusElement = document.querySelector('#preview-status');
 const modeElement = document.querySelector('#mode-status');
 const sourceStatusElement = document.querySelector('#source-status');
 document.querySelector('.prototype-badge').textContent = `DEMO ${version}`;
@@ -47,6 +60,18 @@ const fileElement = document.querySelector('#file-path');
 const inlinePreview = document.querySelector('#inline-preview');
 const cursorOverlay = document.querySelector('#cursor-overlay');
 const previewToggle = document.querySelector('#preview-toggle');
+const settingsButton = document.querySelector('#settings-button');
+const settingsDialog = document.querySelector('#display-settings-dialog');
+const settingsForm = document.querySelector('#display-settings-form');
+const settingsReset = document.querySelector('#settings-reset');
+const editorFontFamilyInput = document.querySelector('#editor-font-family');
+const editorFontSizeInput = document.querySelector('#editor-font-size');
+const editorFontSizeValue = document.querySelector('#editor-font-size-value');
+const editorLineHeightInput = document.querySelector('#editor-line-height');
+const editorLineHeightValue = document.querySelector('#editor-line-height-value');
+const previewFontFamilyInput = document.querySelector('#preview-font-family');
+const previewFontSizeInput = document.querySelector('#preview-font-size');
+const previewFontSizeValue = document.querySelector('#preview-font-size-value');
 const launchError = document.querySelector('#launch-error');
 const context = canvas.getContext('2d', { alpha: false });
 
@@ -68,8 +93,8 @@ const state = {
   mode: '--',
   uiModeReceived: false,
   cellWidth: 9,
-  cellHeight: 19,
-  fontSize: 14,
+  cellHeight: displaySettings.editorLineHeight,
+  fontSize: displaySettings.editorFontSize,
   dpr: window.devicePixelRatio || 1,
   composing: false,
   inlineSignature: '',
@@ -99,6 +124,64 @@ let previewPlanContentKey = '';
 let previewSourceRanges = [];
 let previewPlanHasRanges = false;
 let previewMousePosition = null;
+let settingsBeforeOpen = null;
+let settingsLayoutHandle = null;
+
+function editorFontStack() {
+  return fontFamilyStack(displaySettings.editorFontFamily, [
+    'Cascadia Mono', 'JetBrains Mono', 'Consolas', 'LazyWeb Symbols',
+    'Microsoft YaHei UI', 'Noto Sans Mono CJK SC', 'monospace',
+  ]);
+}
+
+function syncDisplayCssVariables(settings) {
+  const root = document.documentElement.style;
+  root.setProperty('--editor-font-family', fontFamilyStack(settings.editorFontFamily, [
+    'Cascadia Mono', 'JetBrains Mono', 'Consolas', 'LazyWeb Symbols',
+    'Microsoft YaHei UI', 'Noto Sans Mono CJK SC', 'monospace',
+  ]));
+  root.setProperty('--editor-font-size', `${settings.editorFontSize}px`);
+  root.setProperty('--editor-line-height', `${settings.editorLineHeight}px`);
+  root.setProperty('--preview-font-family', fontFamilyStack(settings.previewFontFamily, [
+    'Segoe UI', 'Microsoft YaHei UI', 'system-ui', 'sans-serif',
+  ]));
+  root.setProperty('--preview-font-size', `${settings.previewFontSize}px`);
+}
+
+function scheduleSettingsRelayout() {
+  if (settingsLayoutHandle !== null) return;
+  settingsLayoutHandle = requestAnimationFrame(() => {
+    settingsLayoutHandle = null;
+    state.inlineSignature = '';
+    updateViewportMetrics();
+    queueInlineRender();
+  });
+}
+
+function applyDisplaySettings(next, { persist = false, relayout = true } = {}) {
+  const previous = displaySettings;
+  displaySettings = persist
+    ? saveDisplaySettings(window.localStorage, next)
+    : normalizeDisplaySettings(next);
+  state.fontSize = displaySettings.editorFontSize;
+  state.cellHeight = displaySettings.editorLineHeight;
+  syncDisplayCssVariables(displaySettings);
+
+  if (previous.previewFontFamily !== displaySettings.previewFontFamily) {
+    configureMermaid(displaySettings.previewFontFamily);
+    mermaidSvgCache.clear();
+    inlineNodes.clear();
+    inlinePreview.replaceChildren();
+  }
+  if (relayout) {
+    scheduleSettingsRelayout();
+    document.fonts.load(`${displaySettings.editorFontSize}px ${editorFontStack()}`)
+      .then(scheduleSettingsRelayout).catch(() => {});
+  }
+  return displaySettings;
+}
+
+syncDisplayCssVariables(displaySettings);
 
 function syncPreviewPlan() {
   const buffer = state.buffer;
@@ -109,21 +192,25 @@ function syncPreviewPlan() {
     previewRegistry.revision, provider?.id, state.inlineEnabled]);
   if (contentKey === previewPlanContentKey && previewPlanKey) return;
   let ranges = [];
+  let parsed = false;
   try {
     ranges = provider && state.inlineEnabled ? documentCache.get(buffer)
       .filter(block => block.extraRows > 0).slice(0, 256)
       .map(block => ({ start: block.start, end: block.end, extraRows: block.extraRows })) : [];
     const diagnostic = documentCache.diagnostics[0];
-    const previewStatus = document.querySelector('#preview-status');
-    previewStatus.textContent = diagnostic && provider && state.inlineEnabled
+    previewStatusElement.textContent = diagnostic && provider && state.inlineEnabled
       ? `${provider.id} · ${documentCache.diagnostics.length} 处保留源码` : provider?.id || '纯源码';
-    previewStatus.title = diagnostic ? `L${diagnostic.line + 1}: ${diagnostic.message}` : '';
+    previewStatusElement.title = diagnostic ? `L${diagnostic.line + 1}: ${diagnostic.message}` : '';
+    parsed = true;
   } catch (error) {
-    statusElement.textContent = `预览解析失败，已保留源码：${error.message}`;
+    // Preview errors must not overwrite backend connection state. Do not cache
+    // this failed content key: a following snapshot should retry immediately.
+    previewStatusElement.textContent = `${provider?.id || '预览'} · 解析失败`;
+    previewStatusElement.title = `已保留源码：${error.message}`;
   }
   const plan = { bufferId: buffer.bufferId, changedtick: buffer.changedtick, enabled: state.inlineEnabled, ranges };
   const key = JSON.stringify(plan);
-  previewPlanContentKey = contentKey;
+  if (parsed) previewPlanContentKey = contentKey;
   previewSourceRanges = ranges;
   if (key === previewPlanKey) return;
   previewPlanKey = key;
@@ -316,7 +403,7 @@ function scrollGrid(top, bottom, left, right, rowDelta, columnDelta) {
 function fontFor(attributes) {
   const italic = attributes?.italic ? 'italic ' : '';
   const bold = attributes?.bold ? '700 ' : '400 ';
-  return `${italic}${bold}${state.fontSize}px "Cascadia Mono", "JetBrains Mono", Consolas, "LazyWeb Symbols", "Microsoft YaHei UI", "Noto Sans Mono CJK SC", monospace`;
+  return `${italic}${bold}${state.fontSize}px ${editorFontStack()}`;
 }
 
 function drawGrid() {
@@ -887,8 +974,8 @@ function renderInlinePreview() {
   } catch (error) {
     inlinePreview.replaceChildren();
     state.inlineSignature = '';
-    statusElement.dataset.level = 'warning';
-    statusElement.textContent = `行内渲染错误：${error.message}`;
+    previewStatusElement.textContent = '预览 · 渲染失败';
+    previewStatusElement.title = `已保留源码：${error.message}`;
   }
 }
 
@@ -949,6 +1036,66 @@ previewToggle.addEventListener('click', () => {
   queueInlineRender();
 });
 
+function settingsFromForm() {
+  return normalizeDisplaySettings({
+    editorFontFamily: editorFontFamilyInput.value,
+    editorFontSize: editorFontSizeInput.value,
+    editorLineHeight: editorLineHeightInput.value,
+    previewFontFamily: previewFontFamilyInput.value,
+    previewFontSize: previewFontSizeInput.value,
+  });
+}
+
+function populateSettingsForm(settings) {
+  editorFontFamilyInput.value = settings.editorFontFamily;
+  editorFontSizeInput.value = String(settings.editorFontSize);
+  editorLineHeightInput.value = String(settings.editorLineHeight);
+  previewFontFamilyInput.value = settings.previewFontFamily;
+  previewFontSizeInput.value = String(settings.previewFontSize);
+  editorFontSizeValue.textContent = `${settings.editorFontSize} px`;
+  editorLineHeightValue.textContent = `${settings.editorLineHeight} px`;
+  previewFontSizeValue.textContent = `${settings.previewFontSize} px`;
+}
+
+function previewSettingsForm() {
+  const preview = applyDisplaySettings(settingsFromForm());
+  editorFontSizeInput.value = String(preview.editorFontSize);
+  editorLineHeightInput.value = String(preview.editorLineHeight);
+  previewFontSizeInput.value = String(preview.previewFontSize);
+  editorFontSizeValue.textContent = `${preview.editorFontSize} px`;
+  editorLineHeightValue.textContent = `${preview.editorLineHeight} px`;
+  previewFontSizeValue.textContent = `${preview.previewFontSize} px`;
+}
+
+settingsButton.addEventListener('click', () => {
+  settingsBeforeOpen = { ...displaySettings };
+  populateSettingsForm(displaySettings);
+  settingsDialog.returnValue = '';
+  settingsDialog.showModal();
+  editorFontFamilyInput.focus();
+  editorFontFamilyInput.select();
+});
+
+settingsForm.addEventListener('input', previewSettingsForm);
+settingsReset.addEventListener('click', () => {
+  populateSettingsForm(DEFAULT_DISPLAY_SETTINGS);
+  previewSettingsForm();
+});
+settingsForm.addEventListener('submit', (event) => {
+  if (event.submitter?.value === 'cancel') return;
+  event.preventDefault();
+  const saved = applyDisplaySettings(settingsFromForm(), { persist: true });
+  populateSettingsForm(saved);
+  settingsDialog.close('save');
+});
+settingsDialog.addEventListener('close', () => {
+  if (settingsDialog.returnValue !== 'save' && settingsBeforeOpen) {
+    applyDisplaySettings(settingsBeforeOpen);
+  }
+  settingsBeforeOpen = null;
+  focusInput();
+});
+
 // A narrow runtime switch for bundled providers; no arbitrary script loading.
 // Disabling a provider also clears its virtual rows on the Neovim side.
 window.lazywebPreview = Object.freeze({
@@ -974,6 +1121,8 @@ if (window.lazyweb.testMode) {
     },
     fullPaint: () => { invalidateGrid(); drawGrid(); },
     redraw: processRedraw,
+    displaySettings: () => ({ ...displaySettings }),
+    applyDisplaySettings: settings => applyDisplaySettings(settings),
   });
 }
 

@@ -4,12 +4,40 @@ local M = { ns = vim.api.nvim_create_namespace('lazyweb.images'), rows = {}, pla
 local signature = ''
 local marked_buffer = nil
 
+local function overlaps(window, other, config)
+  local pos = vim.api.nvim_win_get_position(window)
+  local other_pos = vim.api.nvim_win_get_position(other)
+  -- Floating window positions include the outer border, dimensions do not.
+  -- A conservative border bound also covers picker titles and footers.
+  local border = config.border
+  local padding = border and border ~= 'none' and border ~= '' and 2 or 0
+  return pos[1] < other_pos[1] + vim.api.nvim_win_get_height(other) + padding
+    and other_pos[1] < pos[1] + vim.api.nvim_win_get_height(window)
+    and pos[2] < other_pos[2] + vim.api.nvim_win_get_width(other) + padding
+    and other_pos[2] < pos[2] + vim.api.nvim_win_get_width(window)
+end
+
 function M.allowed(window)
   local windows = vim.api.nvim_tabpage_list_wins(0)
-  local allowed = #windows == 1
+  local allowed = false
   local zen = package.loaded['snacks.zen']
   local config = vim.api.nvim_win_get_config(window)
-  if zen and zen.win and zen.win.win == window and config.relative ~= '' then
+  if config.relative == '' and vim.bo[vim.api.nvim_win_get_buf(window)].buftype == '' then
+    -- Explorer is a side split with input/list floats inside it. Those windows
+    -- do not cover the editor and must not disable all document previews.
+    allowed = true
+    for _, other in ipairs(windows) do
+      if other ~= window then
+        local other_config = vim.api.nvim_win_get_config(other)
+        if not other_config.hide then
+          local other_buf = vim.api.nvim_win_get_buf(other)
+          -- Buffer-global virtual rows still cannot represent two file editors.
+          if (other_config.relative == '' and vim.bo[other_buf].buftype == '')
+              or overlaps(window, other, other_config) then allowed = false end
+        end
+      end
+    end
+  elseif zen and zen.win and zen.win.win == window and config.relative ~= '' then
     allowed = true
     for _, other in ipairs(windows) do
       if other ~= window then

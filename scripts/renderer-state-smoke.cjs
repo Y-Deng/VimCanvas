@@ -10,6 +10,7 @@ const { performance } = require('node:perf_hooks');
 const { InlineDocumentCache, BufferSnapshotStore } = require('../src/render-cache.cjs');
 const inline = require('../src/inline-blocks.cjs');
 const { createPreviewRegistry } = require('../src/preview-providers.cjs');
+const displaySettings = require('../src/display-settings.cjs');
 
 async function run() {
   const { marked } = await import('marked');
@@ -20,6 +21,7 @@ async function run() {
       this.children=[]; this.dataset={}; this.parent=null; this.hidden=false;
       this.style={setProperty(name,value){this[name]=value;}};
       this.classList={toggle(){},remove(){}};
+      this.open=false;this.returnValue='';
     }
     get firstChild(){return this.children[0] || null;}
     get nextSibling(){return this.parent?.children[this.parent.children.indexOf(this)+1] || null;}
@@ -33,6 +35,9 @@ async function run() {
     querySelector(){return null;}
     contains(node){return node===this || this.children.some(n=>n.contains(node));}
     focus(){document.activeElement=this;}
+    select(){}
+    showModal(){this.open=true;}
+    close(value=''){this.open=false;this.returnValue=value;this.listeners.close?.({});}
   }
   const elements=new Map();
   const document={activeElement:null,title:'',fonts:{load:()=>Promise.resolve()},
@@ -40,6 +45,7 @@ async function run() {
       if(!elements.has(selector)){const e=new Element();e.root=true;elements.set(selector,e);}
       return elements.get(selector);
     }};
+  document.documentElement=new Element();document.documentElement.root=true;
   const canvas=document.querySelector('#nvim-canvas');
   const shell=document.querySelector('#canvas-shell');
   canvas.clientWidth=shell.clientWidth=900;canvas.clientHeight=shell.clientHeight=570;
@@ -53,11 +59,14 @@ async function run() {
   const callbacks={};let refreshes=0;const frames=[];const diagramJobs=[];
   const timers=new Map();let timerId=0;
   const windowEvents={}, mouseEvents=[], resizeRequests=[];
-  const window={devicePixelRatio:1,addEventListener(name,fn){windowEvents[name]=fn;},lazyweb:{testMode:true,resize(...size){resizeRequests.push(size);},input(){},mouse(event){mouseEvents.push(event);},
-    refreshBuffer(){refreshes++;},onBuffer(fn){callbacks.buffer=fn;},onRedraw(fn){callbacks.redraw=fn;},onStatus(){},onZoom(fn){callbacks.zoom=fn;}}};
-  const sandbox={document,window,performance,marked,markedKatex,katex:require('katex'),createPreviewRegistry,version:'test',
+  const stored=new Map();
+  const window={devicePixelRatio:1,localStorage:{getItem:key=>stored.get(key)??null,setItem:(key,value)=>stored.set(key,value)},addEventListener(name,fn){windowEvents[name]=fn;},lazyweb:{testMode:true,resize(...size){resizeRequests.push(size);},input(){},mouse(event){mouseEvents.push(event);},
+    refreshBuffer(){refreshes++;},onBuffer(fn){callbacks.buffer=fn;},onRedraw(fn){callbacks.redraw=fn;},onStatus(fn){callbacks.status=fn;},onZoom(fn){callbacks.zoom=fn;}}};
+  let testRegistry;
+  const sandbox={document,window,performance,marked,markedKatex,katex:require('katex'),
+    createPreviewRegistry(options){return testRegistry=createPreviewRegistry(options);},version:'test',
     DOMPurify:{sanitize:x=>x},mermaid:{initialize(){},render(){return new Promise(resolve=>diagramJobs.push(resolve));}},
-    InlineDocumentCache,BufferSnapshotStore,...inline,
+    InlineDocumentCache,BufferSnapshotStore,...inline,...displaySettings,
     setTimeout(fn){const id=++timerId;timers.set(id,fn);return id;},clearTimeout(id){timers.delete(id);},
     requestAnimationFrame(fn){frames.push(fn);return frames.length;},ResizeObserver:class{observe(){}}};
   const source=fs.readFileSync(path.join(__dirname,'../src/renderer.js'),'utf8');
@@ -66,6 +75,19 @@ async function run() {
   const redraw=events=>callbacks.redraw(events);
   const hook=window.__lazywebTest;
   await tick();
+  const originalSettings=hook.displaySettings();
+  const resizeCount=resizeRequests.length;
+  hook.applyDisplaySettings({editorFontFamily:'Consolas',editorFontSize:18,editorLineHeight:25,
+    previewFontFamily:'Microsoft YaHei UI',previewFontSize:16});
+  await tick();
+  assert.equal(JSON.stringify(hook.displaySettings()),JSON.stringify({editorFontFamily:'Consolas',editorFontSize:18,editorLineHeight:25,
+    previewFontFamily:'Microsoft YaHei UI',previewFontSize:16}));
+  assert.equal(document.documentElement.style['--editor-font-size'],'18px');
+  assert.equal(document.documentElement.style['--editor-line-height'],'25px');
+  assert.equal(document.documentElement.style['--preview-font-size'],'16px');
+  assert(resizeRequests.length>resizeCount,'font metrics must resize the Neovim grid');
+  hook.applyDisplaySettings(originalSettings);await tick();
+  console.log('PASS graphical display settings update CSS, Canvas metrics and Neovim grid size');
   redraw([['grid_resize',[1,100,30]],['grid_line',[1,2,0,[['中',0],[''],['A']]]],['flush']]);
   await tick();hook.resetMetrics();
   const originalRow=JSON.stringify(rowCommands.get(38));
@@ -308,6 +330,48 @@ async function run() {
   assert.deepEqual(resizeRequests.at(-1),[100,30]);
   assert.equal(document.querySelector('#zoom-status').textContent,'100%');
   console.log('PASS zoom DPR, Canvas pixel allocation, grid resize, preview retention and CSS mouse coordinates');
+
+  // The document exists only in snapshots. Its viewport starts beside Explorer.
+  const newText='# Result\n\n`test`\n\n$\\mu\\nu$\n\n$$\n\\mu \\nu\n$$\n\n';
+  const newBuffer={...snapshot,bufferId:7,changedtick:1,modified:true,filePath:'C:/new-project/result.md',
+    text:'',cursorLine:0,viewport:{topLine:0,bottomLine:11,leftColumn:40,width:60}};
+  for(let end=0;end<=newText.length;end++) {
+    const text=newText.slice(0,end),lineCount=text.split('\n').length;
+    callbacks.buffer({...newBuffer,text,changedtick:end+1,mode:'i',cursorLine:lineCount-1,
+      lineLayout:Array.from({length:lineCount},(_,line)=>({line,row:line,endRow:line+1}))});
+    await tick();
+    assert.equal(document.querySelector('#preview-status').textContent,'markdown');
+  }
+  const complete={...newBuffer,text:newText,changedtick:newText.length+1,cursorLine:10,mode:'n',
+    lineLayout:Array.from({length:11},(_,line)=>({line,row:line,endRow:line+1}))};
+  callbacks.buffer(complete);await tick();
+  assert.equal(overlay.children.length,4);
+  assert(overlay.children.every(e=>e.style.left==='360px' && e.style.width==='540px'));
+  const formulaNode=overlay.children.find(e=>e.className==='inline-block inline-math');
+  assert.match(formulaNode.innerHTML,/katex-display/);
+  callbacks.buffer({...complete,text:undefined,cursorLine:7});await tick();
+  assert(!formulaNode.isConnected,'entering formula reveals editable source');
+  assert.equal(overlay.children.length,3,'other blocks stay rendered');
+  callbacks.buffer({...complete,text:undefined});await tick();
+  assert(formulaNode.isConnected,'leaving restores the existing formula node');
+  console.log('PASS unsaved Markdown incremental typing, real KaTeX HTML, Explorer-side alignment and cursor reveal/restore');
+
+  let attempts=0;
+  testRegistry.register({apiVersion:1,id:'retry-test',supports:d=>d.filetype==='retry-test',parse:()=>{
+    if(++attempts<=2) throw new Error('transient provider failure');
+    return [{kind:'paragraph',start:0,end:0,source:'Recovery',html:'<p>Recovery</p>'}];
+  }});
+  const retryBuffer={...complete,bufferId:8,filePath:'new.retry',filetype:'retry-test',changedtick:1,text:'Recovery\n',cursorLine:1};
+  callbacks.status({level:'ready',message:'Connected test backend'});
+  callbacks.buffer(retryBuffer);await tick();
+  assert.equal(overlay.children.length,0);
+  assert.match(document.querySelector('#preview-status').textContent,/失败/);
+  callbacks.buffer({...retryBuffer,text:undefined});await tick();
+  assert.equal(overlay.children[0].innerHTML,'<p>Recovery</p>');
+  assert.equal(document.querySelector('#preview-status').textContent,'retry-test');
+  assert.equal(document.querySelector('#preview-status').title,'');
+  assert.equal(document.querySelector('#connection-status').textContent,'Connected test backend');
+  console.log('PASS transient parse failure retries identical buffer/tick and clears preview error without overwriting connection state');
   console.log('NOTE test doubles validate commands/state only; real-browser pixel equality remains a separate GUI test.');
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});

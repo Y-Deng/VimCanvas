@@ -16,7 +16,10 @@
         <span class="prototype-badge">DEMO</span>
       </div>
       <div id="file-path" class="file-path">正在连接 Neovim…</div>
-      <button id="preview-toggle" class="toolbar-button" type="button" aria-pressed="true">行内渲染：开</button>
+      <div class="toolbar-actions">
+        <button id="settings-button" class="toolbar-button settings-button" type="button" title="修改编辑器和预览字体">显示设置</button>
+        <button id="preview-toggle" class="toolbar-button preview-toggle" type="button" aria-pressed="true">行内渲染：开</button>
+      </div>
     </header>
 
     <main id="workspace" class="workspace">
@@ -39,6 +42,73 @@
         </footer>
       </section>
     </main>
+
+    <dialog id="display-settings-dialog" class="settings-dialog" aria-labelledby="settings-title">
+      <form id="display-settings-form" class="settings-form" method="dialog">
+        <header class="settings-header">
+          <div>
+            <h2 id="settings-title">显示设置</h2>
+            <p>字体变化会立即预览，保存后下次启动继续使用。</p>
+          </div>
+          <button class="settings-close" type="submit" value="cancel" aria-label="关闭设置">×</button>
+        </header>
+
+        <section class="settings-section" aria-labelledby="editor-font-heading">
+          <h3 id="editor-font-heading">源码与 Neovim 界面</h3>
+          <label class="settings-field">
+            <span>等宽字体</span>
+            <input id="editor-font-family" type="text" list="editor-font-options" maxlength="80" autocomplete="off">
+          </label>
+          <label class="settings-field settings-range-field">
+            <span>字号</span>
+            <input id="editor-font-size" type="range" min="10" max="28" step="1">
+            <output id="editor-font-size-value" for="editor-font-size"></output>
+          </label>
+          <label class="settings-field settings-range-field">
+            <span>行高</span>
+            <input id="editor-line-height" type="range" min="14" max="44" step="1">
+            <output id="editor-line-height-value" for="editor-line-height"></output>
+          </label>
+          <div class="settings-sample editor-font-sample">Normal  Insert  中文  →  λ  { code }</div>
+        </section>
+
+        <section class="settings-section" aria-labelledby="preview-font-heading">
+          <h3 id="preview-font-heading">Markdown / LaTeX 渲染</h3>
+          <label class="settings-field">
+            <span>正文字体</span>
+            <input id="preview-font-family" type="text" list="preview-font-options" maxlength="80" autocomplete="off">
+          </label>
+          <label class="settings-field settings-range-field">
+            <span>字号</span>
+            <input id="preview-font-size" type="range" min="10" max="28" step="1">
+            <output id="preview-font-size-value" for="preview-font-size"></output>
+          </label>
+          <div class="settings-sample preview-font-sample"><strong>预览标题</strong>　正文与公式 E = mc²</div>
+        </section>
+
+        <p class="settings-note">源码字体会同时影响 Explorer、状态栏和插件窗口；渲染字体只影响 Web 富预览。</p>
+        <footer class="settings-footer">
+          <button id="settings-reset" class="settings-action secondary" type="button">恢复默认</button>
+          <span class="settings-footer-spacer"></span>
+          <button class="settings-action secondary" type="submit" value="cancel">取消</button>
+          <button id="settings-save" class="settings-action primary" type="submit">保存设置</button>
+        </footer>
+
+        <datalist id="editor-font-options">
+          <option value="Cascadia Mono"></option>
+          <option value="JetBrains Mono"></option>
+          <option value="Consolas"></option>
+          <option value="Fira Code"></option>
+          <option value="Noto Sans Mono CJK SC"></option>
+        </datalist>
+        <datalist id="preview-font-options">
+          <option value="Segoe UI"></option>
+          <option value="Microsoft YaHei UI"></option>
+          <option value="Noto Sans CJK SC"></option>
+          <option value="Georgia"></option>
+        </datalist>
+      </form>
+    </dialog>
 
     <script src="bundle.js"></script>
   </body>

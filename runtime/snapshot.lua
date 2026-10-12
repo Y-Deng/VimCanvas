@@ -15,29 +15,17 @@ local visible = screen.row > 0 and screen.col > 0
 local info = vim.fn.getwininfo(window)[1]
 local top = vim.fn.line('w0')
 local bottom = vim.fn.line('w$')
-local windows = vim.api.nvim_tabpage_list_wins(0)
-local inlineAllowed = #windows == 1
--- Snacks Zen uses a real floating editing window above its parent/backdrop.
--- Only permit that specific active editor, not arbitrary Markdown popups.
--- Do not require the plugin here: snapshots must not trigger lazy loading.
-local zen = package.loaded['snacks.zen']
-local config = vim.api.nvim_win_get_config(window)
-if zen and zen.win and zen.win.win == window and config.relative ~= '' then
-  inlineAllowed = true
-  for _, other in ipairs(windows) do
-    if other ~= window then
-      local otherConfig = vim.api.nvim_win_get_config(other)
-      -- Lower layers are the obscured parent/backdrop. Higher/equal floats
-      -- (which-key, completion, notifications, etc.) must remain unobscured.
-      if otherConfig.relative ~= '' and not otherConfig.hide
-          and (otherConfig.zindex or 50) >= (config.zindex or 50) then
-        inlineAllowed = false
-        break
-      end
-    end
-  end
+-- Use the same window policy for overlays and virtual-row allocation. This
+-- includes an editor beside Explorer, and the real Snacks Zen editor.
+local inlineAllowed
+if _G.lazyweb_images then
+  inlineAllowed = _G.lazyweb_images.allowed(window)
+else
+  -- Standalone protocol clients may request snapshots before layout setup.
+  inlineAllowed = #vim.api.nvim_tabpage_list_wins(0) == 1
+    and vim.api.nvim_win_get_config(window).relative == ''
+    and vim.fn.pumvisible() == 0
 end
-inlineAllowed = inlineAllowed and vim.fn.pumvisible() == 0
 local layout = {}
 local lnum = top
 local screenBottom = info.winrow - 1 + info.winbar + info.height
@@ -66,7 +54,7 @@ return {
   filePath = vim.api.nvim_buf_get_name(buffer),
   filetype = vim.bo[buffer].filetype,
   modified = vim.bo[buffer].modified,
-  -- One active surface, including Snacks Zen; never draw over plugin popups.
+  -- One active editing surface; never draw over overlapping plugin popups.
   inlineAllowed = inlineAllowed,
   lineLayout = layout,
   imageRows = imageRows,
