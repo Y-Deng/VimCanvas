@@ -143,7 +143,7 @@ class DesktopActions {
     if (result.response === 1) return 0;
     if (result.response === 2) {
       const confirm = await this.dialog.showMessageBox(this.window(), { type: 'warning', title: '丢弃恢复副本',
-        message: '丢弃后无法通过 LazyWeb 恢复这些未保存内容。', buttons: ['取消', '确认丢弃'], defaultId: 0, cancelId: 0 });
+        message: '丢弃后无法通过 VimCanvas 恢复这些未保存内容。', buttons: ['取消', '确认丢弃'], defaultId: 0, cancelId: 0 });
       if (confirm.response === 1) for (const record of records) this.store.dismiss(record.id);
       return 0;
     }

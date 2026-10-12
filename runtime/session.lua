@@ -77,7 +77,7 @@ vim.api.nvim_create_autocmd({ 'FocusGained', 'BufEnter' }, { group = group, call
 end })
 vim.opt.mouse = 'a'
 vim.g.clipboard = {
-  name = 'LazyWeb system clipboard', cache_enabled = 0,
+  name = 'VimCanvas system clipboard', cache_enabled = 0,
   copy = {
     ['+'] = function(lines, regtype) vim.rpcnotify(channel, 'lazyweb:clipboard', lines, regtype) end,
     ['*'] = function(lines, regtype) vim.rpcnotify(channel, 'lazyweb:clipboard', lines, regtype) end,

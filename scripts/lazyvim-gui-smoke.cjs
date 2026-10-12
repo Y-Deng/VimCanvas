@@ -48,7 +48,7 @@ async function run(win) {
   };
   const mode = name => dom(`document.querySelector('#mode-status').textContent === '${name}'`, name + ' mode');
   await evaluate(`window.__qaErrors=[];window.addEventListener('error', e=>window.__qaErrors.push(e.message));window.lazyweb.onBuffer(()=>window.__qaBuffer=window.__lazywebTest.buffer());window.lazyweb.refreshBuffer();`);
-  await dom(`window.__qaBuffer?.text?.includes('LazyWeb Demo')`, 'real buffer loaded', 30000);
+  await dom(`window.__qaBuffer?.text?.includes('VimCanvas Demo')`, 'real buffer loaded', 30000);
   await wait(() => lua(`return vim.g.lazyvim_loaded == true or (LazyVim ~= nil and vim.g.mapleader == ' ')`), 'LazyVim core and Space leader loaded');
   await delay(1800);
   await lua(`Snacks.notifier.hide(); vim.cmd('redraw!')`);

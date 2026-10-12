@@ -88,8 +88,8 @@ function perform(action, payload) {
       } else if (action === 'data-folder') await shell.openPath(store.directory);
       else if (action === 'config-folder') await shell.openPath(desktopState().configDirectory);
       else if (action === 'updates') await shell.openExternal('https://github.com/Y-Deng/Vim_GUI/releases');
-      else if (action === 'about') await dialog.showMessageBox(windowRef, { title: '关于 LazyWeb',
-        message: `LazyWeb ${version}`, detail: '真实 Neovim / LazyVim · Markdown 原位预览 · LaTeX Beta\n恢复副本每 500 ms 写入本机。\n第三方许可见安装目录 THIRD_PARTY_NOTICES.txt。' });
+      else if (action === 'about') await dialog.showMessageBox(windowRef, { title: '关于 VimCanvas',
+        message: `VimCanvas ${version}`, detail: '真实 Neovim / LazyVim · Markdown 原位预览 · LaTeX Beta\n恢复副本每 500 ms 写入本机。\n第三方许可见安装目录 THIRD_PARTY_NOTICES.txt。' });
       else if (action === 'clear-cache') {
         imageLoader.cache.clear(); imageLoader.cacheBytes = 0;
         send('desktop:invalidate-images', {});
@@ -539,7 +539,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 580,
     backgroundColor: '#0b0f14',
-    title: 'LazyWeb',
+    title: 'VimCanvas',
     webPreferences: {
       preload: path.join(APP_ROOT, 'preload.cjs'),
       contextIsolation: true,
@@ -623,7 +623,7 @@ if (!hasSingleInstanceLock) {
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });
-  }).catch(error => { dialog.showErrorBox?.('LazyWeb 启动失败', error.message); app.quit(); });
+  }).catch(error => { dialog.showErrorBox?.('VimCanvas 启动失败', error.message); app.quit(); });
 }
 
 app.on('before-quit', event => {

@@ -1,4 +1,4 @@
-LazyWeb 1.0 release work (Windows first)
+VimCanvas 1.0 release work (Windows first)
 
 Baseline: 78d2db7; backup: ../lazyweb-before-v1-20261012.bundle.
 Scope: real isolated LazyVim, stable Markdown, LaTeX Beta, safe source fallback.

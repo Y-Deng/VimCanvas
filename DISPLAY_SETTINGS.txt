@@ -1,4 +1,4 @@
-LazyWeb — 图形化显示设置
+VimCanvas — 图形化显示设置
 日期：2026-10-12
 
 使用
@@ -20,7 +20,7 @@ LazyWeb — 图形化显示设置
 - Markdown/LaTeX 字体只影响 Web 富预览；代码片段继续使用源码等宽字体。
 - 为避免字符被固定网格裁切，行高不会低于源码字号或预览字号加 2 px。
 - 输入未安装的字体时 Chromium 会按候选栈回退，不会下载字体。
-- 设置保存在当前 LazyWeb 页面自己的 localStorage，不修改文件内容、系统字体或
+- 设置保存在当前 VimCanvas 页面自己的 localStorage，不修改文件内容、系统字体或
   宿主 Neovim 配置。Ctrl+加减号仍是独立的整页临时缩放。
 
 实现

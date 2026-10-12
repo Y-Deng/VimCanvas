@@ -1,4 +1,4 @@
-LazyWeb 0.2.3 cursor flicker fix — 2026-10-11
+VimCanvas 0.2.3 cursor flicker fix — 2026-10-11
 ===========================================
 
 Root cause confirmed with real Neovim protocol traffic:

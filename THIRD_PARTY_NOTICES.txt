@@ -1,6 +1,6 @@
-LazyWeb third-party notices
+VimCanvas third-party notices
 Generated from package-lock.json and bundled runtime.
-LazyWeb original code has no public open-source license granted at this time.
+VimCanvas original code has no public open-source license granted at this time.
 Third-party components keep their own copyrights and license terms.
 Bundled Neovim and Lua plugins are independent components. Complete Lua plugin sources and licenses are in resources/runtime/vendor.
 
@@ -11459,7 +11459,7 @@ Neovim plugin: which-key.nvim
 
 
 
-Electron/Chromium: See LICENSE and LICENSES.chromium.html beside LazyWeb.exe.
+Electron/Chromium: See LICENSE and LICENSES.chromium.html beside VimCanvas.exe.
 Neovim: See resources/runtime/vendor/nvim/nvim-win64/share/nvim/runtime/doc/uganda.txt and bundled licenses.
 Nerd Font: See renderer/fonts/LICENSE-NerdFonts.txt inside app.asar.
 Build-only electron-builder/esbuild are not the editing backend. The full dependency lock is supplied in the source repository.

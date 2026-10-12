@@ -1,5 +1,6 @@
 appId: io.lazyweb.editor
-productName: LazyWeb
+# Keep appId stable so existing installations remain upgrade-compatible.
+productName: VimCanvas
 artifactName: '${productName}-${version}-${os}-${arch}.${ext}'
 asar: true
 npmRebuild: false

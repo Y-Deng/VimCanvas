@@ -9,7 +9,7 @@ const { resolveBackend } = require('../src/backend-launch.cjs');
 const asar = require('@electron/asar');
 const root = path.resolve(__dirname, '..');
 const resources = path.join(root, 'dist/win-unpacked/resources');
-assert(fs.existsSync(path.join(root, 'dist/win-unpacked/LazyWeb.exe')), 'Build Windows package first');
+assert(fs.existsSync(path.join(root, 'dist/win-unpacked/VimCanvas.exe')), 'Build Windows package first');
 const archive = path.join(resources, 'app.asar');
 const sources = ['main.cjs', 'preload.cjs', 'renderer/bundle.js', 'renderer/bundle.css'];
 for (const directory of ['src', 'runtime']) {

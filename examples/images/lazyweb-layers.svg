@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="280" viewBox="0 0 960 280">
   <rect width="960" height="280" rx="20" fill="#18212d"/>
   <g font-family="Segoe UI,Arial,sans-serif">
-    <text x="32" y="43" fill="#d8dee9" font-size="22" font-weight="600">LazyWeb · Local image preview</text>
+    <text x="32" y="43" fill="#d8dee9" font-size="22" font-weight="600">VimCanvas · Local image preview</text>
     <g stroke="#455469" stroke-width="2">
       <rect x="32" y="80" width="256" height="125" rx="12" fill="#233d40"/>
       <rect x="352" y="80" width="256" height="125" rx="12" fill="#28354d"/>

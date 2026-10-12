@@ -3,8 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const lock = require('../package-lock.json');
-const sections = ['LazyWeb third-party notices\nGenerated from package-lock.json and bundled runtime.\n'
-  + 'LazyWeb original code has no public open-source license granted at this time.\n'
+const sections = ['VimCanvas third-party notices\nGenerated from package-lock.json and bundled runtime.\n'
+  + 'VimCanvas original code has no public open-source license granted at this time.\n'
   + 'Third-party components keep their own copyrights and license terms.\n'
   + 'Bundled Neovim and Lua plugins are independent components. Complete Lua plugin sources and licenses are in resources/runtime/vendor.\n'];
 for (const [relative, meta] of Object.entries(lock.packages)) {
@@ -36,7 +36,7 @@ if (fs.existsSync(pluginRoot)) {
     }
   }
 }
-sections.push('\nElectron/Chromium: See LICENSE and LICENSES.chromium.html beside LazyWeb.exe.\nNeovim: See resources/runtime/vendor/nvim/nvim-win64/share/nvim/runtime/doc/uganda.txt and bundled licenses.\nNerd Font: See renderer/fonts/LICENSE-NerdFonts.txt inside app.asar.\n'
+sections.push('\nElectron/Chromium: See LICENSE and LICENSES.chromium.html beside VimCanvas.exe.\nNeovim: See resources/runtime/vendor/nvim/nvim-win64/share/nvim/runtime/doc/uganda.txt and bundled licenses.\nNerd Font: See renderer/fonts/LICENSE-NerdFonts.txt inside app.asar.\n'
   + 'Build-only electron-builder/esbuild are not the editing backend. The full dependency lock is supplied in the source repository.');
 fs.writeFileSync(path.join(root, 'THIRD_PARTY_NOTICES.txt'), sections.join('\n\n'));
 console.log('Generated THIRD_PARTY_NOTICES.txt');

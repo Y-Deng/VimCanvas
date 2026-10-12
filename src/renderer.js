@@ -54,7 +54,7 @@ const previewStatusElement = document.querySelector('#preview-status');
 const modeElement = document.querySelector('#mode-status');
 const sourceStatusElement = document.querySelector('#source-status');
 document.querySelector('.prototype-badge').textContent = version;
-document.title = `LazyWeb ${version}`;
+document.title = `VimCanvas ${version}`;
 const cursorStatusElement = document.querySelector('#cursor-status');
 const gridElement = document.querySelector('#grid-status');
 const fileElement = document.querySelector('#file-path');
@@ -1041,7 +1041,7 @@ window.lazyweb.onBuffer((snapshot) => {
   // same animation frame as Canvas. Unchanged blocks stay continuously attached.
   fileElement.textContent = `${buffer.modified ? '● ' : ''}${buffer.filePath || (buffer.recoveryFrom ? '[恢复副本] ' + buffer.recoveryFrom : '[未命名]')}`;
   fileElement.title = buffer.filePath || '[No Name]';
-  document.title = `LazyWeb ${version}${buffer.modified ? ' · 未保存' : ''}`;
+  document.title = `VimCanvas ${version}${buffer.modified ? ' · 未保存' : ''}`;
   // Reconcile a snapshot only after the revision check above. Some Neovim
   // configurations coalesce mode_change, so a current atomic snapshot must
   // also be allowed to restore the correct input focus after Escape.

@@ -18,7 +18,7 @@ process.env.LAZYWEB_START_FILE=fixture;
 process.env.LAZYWEB_PROFILE='clean';
 process.env.LAZYWEB_TEST_MODE='1';
 app.setPath('userData', guiResult.freshProfile(output));
-const report=[`START ${new Date().toISOString()} LazyWeb ${require('../package.json').version}`];
+const report=[`START ${new Date().toISOString()} VimCanvas ${require('../package.json').version}`];
 const log = s => {report.push(s);fs.writeFileSync(path.join(output,'report.txt'),report.join('\n'));};
 const delay = ms=>new Promise(resolve=>setTimeout(resolve,ms));
 let completed=false, failed=false, testWindow;

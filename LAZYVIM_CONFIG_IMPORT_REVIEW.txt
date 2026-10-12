@@ -1,4 +1,4 @@
-LazyWeb — 外部 LazyVim 配置迁移与插件审核
+VimCanvas — 外部 LazyVim 配置迁移与插件审核
 检查日期：2026-10-12
 来源：C:\Users\DengYongjie\Desktop\Example folder\nvim
 

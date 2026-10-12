@@ -1,11 +1,11 @@
-LazyWeb 1.0 release candidate (Windows x64)
+VimCanvas 1.0 release candidate (Windows x64)
 
-Install: Run the Setup executable, or unzip the portable ZIP and run LazyWeb.exe.
+Install: Run the Setup executable, or unzip the portable ZIP and run VimCanvas.exe.
 Node.js, system Neovim and a host LazyVim configuration are not required.
 The core editor runs offline. Optional language servers need a separate install.
 
 Open: Click 文件与项目, choose 打开文件 / 打开项目文件夹, or drop paths onto the window.
-Command line: LazyWeb.exe "C:\path with spaces\notes.md"
+Command line: VimCanvas.exe "C:\path with spaces\notes.md"
 A second invocation opens files in the existing window. A folder becomes the project cwd.
 Existing .cmd scripts remain developer launchers, requiring Node and the repository dependencies.
 

@@ -1,4 +1,4 @@
-LazyWeb 0.2.1 — LazyVim 安装与适配检查（含禅模式修复）
+VimCanvas 0.2.1 — LazyVim 安装与适配检查（含禅模式修复）
 检查日期：2026-10-11
 检查环境：Windows 11，本机 Electron + 便携 Neovim；未测试 Linux / WSL2。
 

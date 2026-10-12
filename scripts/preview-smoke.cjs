@@ -13,7 +13,7 @@ async function run() {
   const markdown = await fs.readFile(path.join(root, 'examples', 'welcome.md'), 'utf8');
   const html = await marked.parse(markdown);
   const checks = [
-    ['heading', html.includes('<h1>LazyWeb Demo</h1>')],
+    ['heading', html.includes('<h1>VimCanvas Demo</h1>')],
     ['KaTeX', html.includes('class="katex')],
     ['Mermaid code fence', html.includes('language-mermaid')],
     ['GFM table', html.includes('<table>')],

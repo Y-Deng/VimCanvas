@@ -1,8 +1,8 @@
 {
   "name": "lazyvim-web-gui-demo",
-  "version": "1.0.0-rc.1",
+  "version": "1.0.0-rc.2",
   "private": true,
-  "author": "LazyWeb contributors",
+  "author": "VimCanvas contributors",
   "license": "UNLICENSED",
   "description": "A real Neovim/LazyVim backend with a web-rendered Electron GUI and pluggable Markdown/LaTeX inline previews.",
   "main": "main.cjs",
