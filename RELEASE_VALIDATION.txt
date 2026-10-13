@@ -32,11 +32,12 @@ Evidence:
 - User-run Electron suites record unique per-run completion receipts in
   work/gui-suite-runs. Read work/gui-suite-report.json for the latest run.
   Process exit status alone is NOT a pass; fatal errors invalidate a receipt.
-- The pre-rebrand desktop baseline run 7f0229a9-68c5-4d3a-93c5-db68bd6ee8cb
-  completed at 2026-10-12T13:00:31Z: ALL 8/8 PASSED. Editing, images, LaTeX, zoom,
-  settings, file/clipboard/backend-crash recovery, LazyVim (Zen, Explorer,
-  Noice, real LSP completion and snippet Select/Normal), and navigation. A new
-  desktop run is still required to record the VimCanvas branding build itself.
+- The VimCanvas 1.0.0-rc.3 desktop run
+  34d158a8-719a-4bf1-8941-da816aaff72e completed at
+  2026-10-12T13:59:40Z: ALL 8/8 PASSED. Editing, images, LaTeX, zoom, settings,
+  file/clipboard/backend-crash recovery, LazyVim (Zen, Explorer, Noice, real
+  LSP completion and snippet Select/Normal), navigation, and the renamed build
+  were exercised. The report is work/gui-suite-report.json.
 - Each GUI suite now uses a fresh profile; old recovery files are retained.
   The reported recovery popup came from the previous LazyVim QA completion.lua,
   not a user document. Unexpected native dialogs now fail with a receipt.
