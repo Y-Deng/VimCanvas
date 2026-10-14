@@ -1,6 +1,6 @@
 VimCanvas 1.0 release work (Windows first) - RC4 small-group testing
 
-2026-10-13 update:
+2026-10-14 update:
 [x] Reproduce and fix fresh-profile first-launch download/Press ENTER stall
 [x] 20/20 backend suites including source-only LazyVim and runtime lifecycle
 [x] Retained license evidence inventory and missing node-client license
@@ -8,7 +8,11 @@ VimCanvas 1.0 release work (Windows first) - RC4 small-group testing
 [x] Stronger package version/ZIP/checksum/repair checks (execute per build)
 [x] RC4 8/8 desktop receipts from normal Windows session (2026-10-13)
 [x] Exclude unpinned developer parser cache and stale absolute query junctions
-[ ] Passing remote Windows CI and NSIS build
+[x] Core remote Windows GUI 7/7 and backend 20/20 (run 38498853869)
+[x] Fractional-zoom dirty-row clipping fix, real Chromium pixel-equality test
+[x] Automated cloud diagnostics and screenshot artifacts
+[x] Remote Windows workflow success, NSIS + ZIP build and package verification
+    (run 38498853869); exact artifacts/checksums in RELEASE_RC4.txt
 [ ] Clean-machine/manual acceptance per TESTING_GUIDE.txt
 Signing and automatic updates are deferred for this private small-group trial.
 Do not turn RC4 into stable v1.0.0 just by renaming the version.
@@ -38,7 +42,8 @@ Remaining stable-release acceptance gates:
 [ ] Manual native dialogs, clipboard, drag/drop, second instance,
     external-file conflict and recycle-bin checks
 [ ] Longer editing/recovery soak and large-document responsiveness
-[ ] Distribution license audit, signing/release policy and verified CI run
+[ ] Distribution legal review (component evidence collected); security follow-up
+    for indirect low-severity KaTeX finding. Signing is deferred for the trial.
 
 Deferred: general multigrid rich previews, remote file bridge, macOS stable,
 full TeX compiler, bibliography, plugin marketplace, account/cloud services.

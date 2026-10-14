@@ -1,18 +1,32 @@
 # VimCanvas 项目交接（Handoff）
 
-## 最新接手信息：2026-10-13 RC4
+## 最新接手信息：2026-10-14 RC4
 
 用户选择先做 Windows 小范围测试，不要求签名/自动更新。版本已推进到 `1.0.0-rc.4`，仍须区分小范围测试与稳定版发行。
+
+交付文件、哈希及最终打包结果以 `RELEASE_RC4.txt` 为准。应用代码最后一次
+变更是 `2cc3a39`（非整数缩放的 Canvas 重绘修复）；后续提交完善 CI 测试。
+`83d769d` 的 GitHub Windows 运行 `38498853869` 已通过后台 20/20 和核心 GUI 7/7。
+整条工作流 success，NSIS/ZIP 与发布包验证通过；最新批次保存在
+`dist/ci-38498853869/dist`，对应回执/截图在同级 `work`，外层归档备份见 `RELEASE_RC4.txt`。
+不要再把此前失败的 CI 或 `dist/ci-38495579045` 历史安装器当作最新交付。
+普通源码恢复见 `BACKUP_RESTORE.txt` 顶部，包含显式 Electron 运行时下载。
+当前 GitHub 连接器可以直接写入私密仓库；本地凭据助手不可用不等于无法上传。
+远端提交采用 expected-SHA 非强制更新，并逐字导入对应 Git commit 对象，保持
+本地 main/origin/main 与远端一致；修改前仍须重新确认状态。
 
 - 默认内置 LazyVim（开发启动也包括在内）统一设置 `g:vimcanvas_release=1`，禁用首次启动自动下载，修复全新配置上 Treesitter 日志导致 `Press ENTER` 卡住的问题；显式系统 `user` 模式保持用户配置语义。
 - `npm test` 本轮 20/20；增加 `scripts/runtime-lifecycle-smoke.cjs` 和无解析器/Mason缓存的首次启动测试。
 - `npm run package:zip` 构建 ZIP、哈希并执行发布验证。`work/release-report.json` 记录当前产物结果；不要复用历史版本哈希。
 - `npm run audit:distribution` 生成 `DISTRIBUTION_INVENTORY.json`（构建产物，不提交），覆盖 152 npm 包、32 插件、5 工具及字体。补齐 npm 未带的 node-client 许可证，出处是 5.5.0 对应 gitHead。
 - `TESTING_GUIDE.txt` 随包分发，包含测试步骤、数据位置、反馈格式和真实人工验收表。
-- RC4 桌面 GUI 已在用户普通 Windows 会话通过 8/8：`e05b4642-c4d3-45cd-ae77-84ea96732917`，`2026-10-13T12:14:29.907Z`，见 `work/gui-suite-report.json`。RC3 历史报告保留在 `work/gui-suite-rc3-confirmed.json`。
+- RC4 桌面 GUI 基线在用户普通 Windows 会话通过 8/8：`e05b4642-c4d3-45cd-ae77-84ea96732917`，`2026-10-13T12:14:29.907Z`，见 `work/gui-suite-report.json`。此报告早于非整数缩放修复；后续核心 GUI 以云端 7/7 为准。RC3 历史报告保留在 `work/gui-suite-rc3-confirmed.json`。
 - 打包不再复制开发机 `site` 缓存（含改名前绝对路径 junction 和未锁定解析器）；保留锁定 Neovim 自带解析器与插件源码，额外语言解析器由用户明确选择安装，与干净 CI 一致。
-- 本轮仍需要 GitHub CI、安装器/干净机器结果。代理环境不能执行 Electron/NSIS；GUI 8/8 不代表真实安装/IME/多屏验收通过。
-- 远端先前的 CI `38341931331` 在旧代码上 18/19 失败；RC4 已本地复现并修复，远端是否通过应读取最新 Actions。
+- Canvas 各行的裁剪/背景使用按 DPR 对齐的共同物理像素边界，修复非整数缩放反复重绘边缘变深；真实 Chromium 部分/全屏重绘逐像素一致。不要恢复为非整数裁剪边缘。
+- CI 使用 `windows-2022` 执行 7 项核心 GUI；每项独立临时配置，统一保存回执、报告、截图。CI 小屏幕测试使用 65% 页面缩放，原生注入点击需乘 `getZoomFactor()`，`zt` 明确驱动滚动；不能删除断言来掩盖失败。
+- 尚需干净 Windows 11 的安装/覆盖升级/卸载、原生中文 IME、多屏 DPI 和长时间编辑验收。自动 GUI 不等于这些项目已通过。
+- `npm audit --omit=dev` 仍有 2 个 low（Mermaid 间接 KaTeX，GHSA-238p-pmpm-9mq7）；无 critical/high/moderate。不要说已完成全面安全/法律审计。
+- 当前打包 `signAndEditExecutable: false`，PE 文件属性仍为 Electron 44.7.0；应用内版本和窗口标题正确。签名和产品元数据完善仍属正式发行前工作，不把该候选包称为品牌包装已完全完成。
 
 下面是 RC3 交接基线；其版本、Git ahead 状态、包哈希与验证时间只用于历史参考。接手前必须重新核对 `git status` 和最新报告。
 

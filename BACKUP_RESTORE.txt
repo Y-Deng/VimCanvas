@@ -1,3 +1,26 @@
+VimCanvas RC4 — 当前恢复入口（2026-10-14）
+
+普通测试用户：直接完整解压 Windows x64 ZIP，运行 VimCanvas.exe。
+无需按下面步骤安装开发依赖；小范围测试步骤见 TESTING_GUIDE.txt。
+
+开发者从源码恢复（项目根目录，Node.js 24.19.0 / Git）：
+1. npm ci
+2. node node_modules/electron/install.js
+   显式下载锁定 Electron 的桌面运行时；仅有 npm 包不代表已有 electron.exe。
+3. node scripts/restore-lazyvim-config.cjs
+4. powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-nvim.ps1
+5. node scripts/bootstrap-pinned-plugins.cjs
+6. powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-tools.ps1
+7. npm test；正常 Windows 会话中运行 npm start。
+
+默认隔离 GUI 禁止首次启动自动下载 Mason、Treesitter、Blink 原生组件。
+源码/发行包均保留真实 LazyVim；额外 LSP 和解析器需要主动安装。
+不要使用旧的 Lazy restore 首启流程覆盖已有用户配置。
+RC4 的 Git 历史与源代码快照在 backups，报告在 backups/RC4-local-validation。
+仓库保持私密。发布候选版不等于已经完成干净机器/IME/DPI验收的稳定版。
+
+以下是 0.3.2 历史备份说明，不是当前恢复流程。
+
 VimCanvas 0.3.2 — 版本备份与恢复
 
 当前版本（2026-10-12）

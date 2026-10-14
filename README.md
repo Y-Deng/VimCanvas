@@ -1,5 +1,7 @@
 # VimCanvas 1.0.0-rc.4
 
+当前为 Windows x64 私密小范围测试版，不是稳定 `v1.0.0`。最新交付包、校验值和验证范围见 [RELEASE_RC4.txt](RELEASE_RC4.txt)，测试用户操作见 [TESTING_GUIDE.txt](TESTING_GUIDE.txt)。核心 Electron 回归已接入 GitHub Windows CI，无需每次手动运行桌面脚本；原生输入法、多屏 DPI 和真实安装体验仍需实机确认。
+
 本轮面向 Windows 11 x64 小范围测试，分发说明见 `TESTING_GUIDE.txt`。无需购买签名证书或配置自动更新，暂保留 RC 标签。默认内置环境（包括开发启动和系统模式失败后的显式回退）统一禁止首次启动时自动下载解析器/工具，修复干净机器启动卡在“按 Enter 继续”的问题。
 
 新增无缓存首次启动、升级/修复数据保留回归；便携包使用 `npm run package:zip` 构建并验证。第三方组件证据清单由 `npm run audit:distribution` 生成，随包保留。

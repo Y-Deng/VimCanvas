@@ -1,0 +1,76 @@
+VimCanvas 1.0.0-rc.4 — 私密小范围测试交付
+2026-10-14
+
+范围
+未签名 Windows x64 发布候选版，不是稳定版 v1.0.0。
+普通测试用户完整解压 ZIP 后运行 VimCanvas.exe；无需宿主 Node/Neovim/LazyVim。
+使用步骤、备份位置及反馈清单：TESTING_GUIDE.txt。
+
+本地便携包（2026-10-14 构建，包含非整数缩放重绘修复）
+dist/VimCanvas-1.0.0-rc.4-win-x64.zip
+269341815 bytes
+SHA256 f5501d22f623abebe5f71f3243ccfb44a4c8ef374c7dc41eb86c39f48f907cbe
+对应应用代码：2cc3a39d6add73912952cb0e765a546a7515bca9。
+Canvas 脏行区域按物理像素对齐，消除非整数缩放时重复叠加的半透明边缘。
+真实 Chromium 已验证部分重绘与全屏重绘逐像素一致。
+不同机器构建的 ZIP 字节与哈希可能不同，不要混用 SHA256SUMS.txt。
+
+推荐交付批次：云端安装器及便携包（包含重绘修复）
+构建提交：83d769d6475f940c2b1bb37d9177b073b04d7d0f。
+本地目录：dist/ci-38498853869/dist
+EXE SHA256 1eec5b75861acb46e5679ee8c0a76a802aa94c3f86f1e5373eb1cdc8821888cd
+ZIP SHA256 a970d4ca7acecb80f3256df1f55480b0fdef9fd41d08afa67c81041c609c2eae
+Authenticode：NotSigned。安装器未在本机执行，不能称作完成安装验收。
+下载：https://github.com/Y-Deng/VimCanvas/actions/runs/38498853869/artifacts/11864064892
+工作流整体 success；后台、7 项 GUI、许可证证据、打包及发布包校验全部通过。
+Actions 下载项是外层归档，解压后到 dist 取安装器/便携 ZIP 和同批校验和。
+远端 artifact 当前到期日 2027-01-12；不是永久 Release 附件，已另作本地备份。
+旧批次 dist/ci-38495579045 和 backups 中的旧包只保留为历史恢复点。
+包内文档记录构建时证据；本文件是构建后交付补充，未放进 ZIP，避免哈希自引用。
+
+已取得证据
+- 本地后台测试 20/20，包括首次启动、RPC、恢复、升级/修复保留配置。
+- 用户 Windows 桌面 Electron 回归基线 8/8（在后续缩放重绘修复之前）：
+  e05b4642-c4d3-45cd-ae77-84ea96732917，2026-10-13T12:14:29.907Z。
+- 本地发布包：8403 个运行时文件哈希、31 个应用源文件、ZIP/解压目录一致；
+  真实内置 Neovim/LazyVim 在最小 PATH 下首启及运行时修复通过。
+- GitHub windows-2022 后台测试 20/20、核心 Electron GUI 7/7 已通过：
+  run 38498853869，source 83d769d6475f940c2b1bb37d9177b073b04d7d0f。
+  包含导航、Markdown、图片、LaTeX、缩放、设置和崩溃恢复。
+  完整 LazyVim/LuaLS GUI 项和原生 IME 不包含在云端 7 项里。
+- 云端发布包验证通过：8373 个运行时文件、31 个应用源文件、最小 PATH
+  首启、修复/保留配置、ZIP 内容一致和 EXE/ZIP 哈希。
+- work/release-report.json、work/test-report.json、work/gui-suite-report.json。
+  基线报告与逐项回执保存在 backups/RC4-local-validation；后续结果单独保留。
+
+关于自动执行测试
+本机代理启动的 Electron 在脚本入口前退出，不能据此认为 GUI 断言通过。
+用户普通 Windows 会话可正常运行；现在核心 GUI 已由 GitHub Windows
+自动执行并存档回执、日志和截图，不需要每次让用户手动点击。
+这不替代用户本机的原生输入法、物理显示器和安装器实测。
+
+依赖扫描（2026-10-14 npm audit --omit=dev）
+0 critical / 0 high / 0 moderate / 2 low；不是完整安全审计。
+剩余低风险告警来自 Mermaid 12.1.0 间接携带的 KaTeX，
+GHSA-238p-pmpm-9mq7：https://github.com/advisories/GHSA-238p-pmpm-9mq7。
+公告所述利用需要已有的原型污染等额外条件；不能仅据此认定本软件已被利用。
+主公式渲染已使用较新的 KaTeX 0.18.10；Mermaid 使用 strict 安全级别，
+但这些措施不等于已消除该间接依赖告警。留待独立依赖升级和回归验证。
+
+尚未宣称通过
+- Windows EXE 的 PE 产品属性仍为 Electron 44.7.0（本轮禁用资源重写/签名）；
+  实际应用版本以窗口内 VimCanvas 1.0.0-rc.4 和诊断报告为准。
+- Windows 11 干净机器真实离线启动、安装/覆盖升级/卸载全过程。
+- 原生中文输入法候选框、多屏混合 DPI、两小时连续编辑。
+- 自动更新、代码签名、macOS/Linux 正式安装包、Org 预览。
+LaTeX 是原位预览 Beta，不是完整 TeX/PDF 编译器。
+请先用测试文档，重要文档仍需常规备份。
+
+版本备份
+仓库保持 Private：https://github.com/Y-Deng/VimCanvas。
+backups/VimCanvas-rc4-20261014.bundle 保存本轮交付后的完整 Git 历史；
+同名前缀 -source.zip 是源码快照。
+backups/VimCanvas-rc4-83d769d-windows-artifacts.zip 保存云端安装器、便携包和
+逐项报告/截图；外层 SHA256：
+e2306beed175739e07d21960f3324c6ebd427bd7d11e78cb741952fc7229efe7。
+RC3 原始便携包也保留在 backups，未删除旧恢复点。
