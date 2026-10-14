@@ -46,7 +46,12 @@ async function run(win){
   assert(await evaluate(`[...document.querySelectorAll('.inline-latex-math,.inline-latex-inline,.inline-latex-heading')].every(e=>e.scrollHeight<=e.clientHeight+1 && e.scrollWidth<=e.clientWidth+1)`),'sample formulas/headings are not clipped');
   fs.writeFileSync(path.join(output,'preview.png'),(await win.webContents.capturePage()).toPNG());
   const rect=await evaluate(`(()=>{const e=document.querySelector('.inline-latex-math');window.__retainedFormula=e;const r=e.getBoundingClientRect();return {x:r.x+40,y:r.y+40};})()`);
-  for(const type of ['mouseDown','mouseUp']) win.webContents.sendInputEvent({type,x:Math.round(rect.x),y:Math.round(rect.y),button:'left',clickCount:1});
+  // DOM rectangles use page CSS pixels; native injected events use content
+  // coordinates before page zoom. Otherwise a 65% page click hits the image
+  // below the intended formula, even though real mouse input maps correctly.
+  const zoom=win.webContents.getZoomFactor();
+  win.focus();
+  for(const type of ['mouseDown','mouseUp']) win.webContents.sendInputEvent({type,x:Math.round(rect.x*zoom),y:Math.round(rect.y*zoom),button:'left',clickCount:1});
   await wait(`window.__texBuffer.cursorLine===4 && !document.querySelector('.inline-latex-math')`,'formula click reveals source row');
   await input('i');await wait(`document.querySelector('#mode-status').textContent==='INSERT'`,'Insert mode');
   await input('<Esc>k');
