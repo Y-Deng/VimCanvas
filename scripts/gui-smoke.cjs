@@ -100,7 +100,7 @@ async function run(win) {
     window.__vimcanvasTest.fullPaint();
     const full=ctx.getImageData(0,0,c.width,c.height).data;
     return partial.every((value,i)=>value===full[i]);
-  })()`));
+  })()`), 'partial Canvas paint must equal full paint at the current device pixel ratio');
   log('PASS partial Canvas painting matches a full repaint pixel-for-pixel');
   press('i');
   await waitFor(`document.querySelector('#mode-status').textContent === 'INSERT' && document.activeElement.id === 'ime-input'`, 'Insert mode has editable IME focus');

@@ -49,9 +49,9 @@ async function createRendererHarness({ realTimers = false } = {}) {
   const canvas=document.querySelector('#nvim-canvas');
   const shell=document.querySelector('#canvas-shell');
   canvas.clientWidth=shell.clientWidth=900;canvas.clientHeight=shell.clientHeight=570;
-  const rowCommands=new Map(); let row=null;
+  const rowCommands=new Map(); const clips=[]; let row=null;
   const ctx={globalAlpha:1,save(){},beginPath(){},setTransform(){},restore(){row=null;},
-    rect(x,y){row=y;rowCommands.set(row,[]);},clip(){},measureText(){return {width:9};},
+    rect(x,y,width,height){row=y;rowCommands.set(row,[]);clips.push({y,height});},clip(){},measureText(){return {width:9};},
     fillRect(...args){if(row!==null)rowCommands.get(row).push(['rect',this.fillStyle,this.globalAlpha,...args]);},
     fillText(...args){rowCommands.get(row).push(['text',this.fillStyle,this.font,...args]);}};
   canvas.getContext=()=>ctx;
@@ -76,7 +76,7 @@ async function createRendererHarness({ realTimers = false } = {}) {
   const redraw=events=>callbacks.redraw(events);
   const hook=window.__vimcanvasTest;
   await tick();
-  return { document, window, canvas, shell, rowCommands, callbacks, diagramJobs,
+  return { document, window, canvas, shell, rowCommands, clips, callbacks, diagramJobs,
     timers, windowEvents, mouseEvents, resizeRequests, testRegistry, tick, redraw, hook,
     getRefreshes: () => refreshes };
 }
@@ -382,6 +382,21 @@ async function run() {
   assert.equal(document.querySelector('#preview-status').title,'');
   assert.equal(document.querySelector('#connection-status').textContent,'Connected test backend');
   console.log('PASS transient parse failure retries identical buffer/tick and clears preview error without overwriting connection state');
+  const fractional = await createRendererHarness();
+  for (const dpr of [0.65, 0.8, 1.1, 1.25, 1.5, 2]) {
+    fractional.window.devicePixelRatio = dpr;
+    fractional.windowEvents.resize(); await fractional.tick();
+    fractional.clips.length = 0; fractional.hook.fullPaint();
+    let previous = 0;
+    for (const clip of fractional.clips) {
+      const top = clip.y * dpr, bottom = (clip.y + clip.height) * dpr;
+      assert(Math.abs(top - Math.round(top)) < 1e-7, 'fractional physical clip at DPR ' + dpr);
+      assert(Math.abs(bottom - Math.round(bottom)) < 1e-7, 'fractional physical clip end at DPR ' + dpr);
+      assert(Math.abs(top - previous) < 1e-7, 'overlap/gap between clipped rows');
+      previous = bottom;
+    }
+  }
+  console.log('PASS row clips partition physical pixels at fractional zoom/DPI without gaps or alpha edges');
   console.log('NOTE test doubles validate commands/state only; real-browser pixel equality remains a separate GUI test.');
 }
 module.exports.createRendererHarness = createRendererHarness;

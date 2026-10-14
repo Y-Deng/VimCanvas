@@ -470,24 +470,30 @@ function drawGrid() {
   };
   for (const row of rows) {
     const y = row * state.cellHeight;
+    const paintTop = Math.round(y * state.dpr) / state.dpr;
+    const paintBottom = Math.round((y + state.cellHeight) * state.dpr) / state.dpr;
+    const paintHeight = paintBottom - paintTop;
     // Clip at row boundaries so partial paints and full paints have identical
     // pixels even with CJK fallback fonts, accents and italic glyph overhang.
+    // Fractional physical-pixel clip edges blend with the PREVIOUS frame on
+    // every repaint. Snap adjoining boundaries together so a dirty row fully
+    // replaces its pixels at browser zoom and mixed-DPI scale factors too.
     context.save();
     context.beginPath();
-    context.rect(0, y, width, state.cellHeight);
+    context.rect(0, paintTop, width, paintHeight);
     context.clip();
     context.fillStyle = integerToCss(state.background, '#11111b');
-    context.fillRect(0, y, width, state.cellHeight);
+    context.fillRect(0, paintTop, width, paintHeight);
     // Backgrounds must precede ALL glyphs in the row: wide CJK characters span cells.
     for (let column = 0; column < state.columns; column += 1) {
       const cell = state.grid[row]?.[column] || blankCell();
       context.fillStyle = styleFor(cell.highlight).background;
-      context.fillRect(column * state.cellWidth, y, state.cellWidth + 0.5, state.cellHeight);
+      context.fillRect(column * state.cellWidth, paintTop, state.cellWidth + 0.5, paintHeight);
     }
     if (row === state.cursor.row) {
       context.globalAlpha = 0.1;
       context.fillStyle = cursorColorForMode();
-      context.fillRect(0, y, width, state.cellHeight);
+      context.fillRect(0, paintTop, width, paintHeight);
       context.globalAlpha = 1;
     }
     for (let column = 0; column < state.columns; column += 1) {
