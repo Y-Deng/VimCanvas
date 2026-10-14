@@ -282,7 +282,7 @@ async function run() {
   const latexDisplay=overlay.children.find(e=>e.className==='inline-block inline-latex-math');
   assert(latexInline&&latexDisplay);assert.match(latexInline.innerHTML,/katex/);
   assert.equal(latexDisplay.style.height,'114px');
-  assert.deepEqual(Array.from(plans.at(-1).ranges,r=>r.extraRows),[2,5]);
+  assert.deepEqual(Array.from(plans.at(-1).ranges,r=>r.extraRows),[2,5,2]);
   hook.resetMetrics();const planCount=plans.length;
   for(let col=0;col<10;col++){callbacks.buffer({...latexBuffer,text:undefined,cursorColumn:col});await tick();}
   assert.equal(hook.metrics().parses,0);assert.equal(hook.metrics().domCreates,0);assert.equal(plans.length,planCount);

@@ -97,7 +97,17 @@ function M.refresh()
     local cursor = vim.api.nvim_win_get_cursor(win)[1] - 1
     for _, range in ipairs(p.ranges) do
       if cursor < range.start or cursor > range['end'] then
-        local count = math.max(1, math.min(range.extraRows or 11, math.floor(vim.api.nvim_win_get_height(win) / 2)))
+        local count
+        if range.heightRows then
+          -- Subtract native wrapped source rows, not our previous filler.
+          -- Measuring total DOM height in the renderer avoids a resize loop.
+          local native = vim.api.nvim_win_text_height(win, {
+            start_row = range.start, start_vcol = 0, end_row = range['end'],
+          })
+          count = math.max(1, range.heightRows - (native.all - native.fill))
+        else
+          count = math.max(1, math.min(range.extraRows or 11, math.floor(vim.api.nvim_win_get_height(win) / 2)))
+        end
         wanted[#wanted + 1] = { range['end'], count }
         rows[tostring(range['end'])] = count
       end
@@ -134,6 +144,8 @@ function M.set_plan(p)
       or r['end'] < r.start or r['end'] >= length then return false end
     if r.extraRows ~= nil and (type(r.extraRows) ~= 'number' or r.extraRows % 1 ~= 0
         or r.extraRows < 1 or r.extraRows > 11) then return false end
+    if r.heightRows ~= nil and (type(r.heightRows) ~= 'number' or r.heightRows % 1 ~= 0
+        or r.heightRows < 1 or r.heightRows > 128) then return false end
     last = r['end']
   end
   M.plan = p

@@ -55,6 +55,11 @@ async function run() {
   assert.equal(detectMime(Buffer.from([255,216,255,224])), 'image/jpeg');
   assert.equal(detectMime(Buffer.from('GIF89a')), 'image/gif');
   assert.equal(detectMime(Buffer.from('RIFFxxxxWEBP')), 'image/webp');
+  assert.equal(detectMime(Buffer.from('%PDF-1.7\n')), 'application/pdf');
+  assert.throws(() => detectMime(Buffer.from('%PDF-not-a-version')), /不支持/);
+  await fs.writeFile(path.join(dir,'local.pdf'),'%PDF-1.7\nnot decoded in main');
+  const pdf=await loader.load(document,'local.pdf');
+  assert.equal(pdf.mime,'application/pdf'); assert.match(pdf.dataUrl,/^data:application\/pdf;base64,/);
   // Junctions do not require Windows Developer Mode/admin privileges.
   const link = path.join(dir, 'link');
   try {

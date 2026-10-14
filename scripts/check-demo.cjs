@@ -15,7 +15,7 @@ function check(name, passed, detail) {
 }
 
 const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
-check('Node.js', nodeMajor > 22 || (nodeMajor === 22 && nodeMinor >= 12), `${process.version} (requires >=22.12)`);
+check('Node.js', nodeMajor > 22 || (nodeMajor === 22 && nodeMinor >= 13), `${process.version} (requires >=22.13)`);
 const electronPackage = fs.existsSync(path.join(root, 'node_modules', 'electron'));
 const electronPath = electronExecutable(root);
 let electronBinary = false;

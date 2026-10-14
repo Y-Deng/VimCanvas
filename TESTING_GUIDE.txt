@@ -1,4 +1,8 @@
-VimCanvas 1.0.0-rc.5 - Windows x64 小范围测试
+VimCanvas 1.0.0-rc.6 - 小范围测试源码
+
+RC6 增加 npm run test:paper-gui：长段落/字体/缩放/PDF 插图安全回归。
+macOS 安装包与验收见 MACOS_GUIDE.txt、MACOS_VALIDATION.md。
+下面 Windows 安装说明对应最近已交付 RC5；尚未验证 Windows RC6。
 2026-10-13
 
 2026-10-14 macOS 入口：macOS 用户请阅读 MACOS_GUIDE.txt；本机候选包验收

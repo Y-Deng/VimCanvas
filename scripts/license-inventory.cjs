@@ -10,7 +10,7 @@ const staged = path.join(root, 'work/release-runtime');
 const hash = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const relative = file => path.relative(root, file).replaceAll('\\', '/');
 function notices(directory) {
-  return fs.readdirSync(directory).filter(name => /^(LICENSE|LICENCE|COPYING|NOTICE|UNLICENSE)(\.|$|-)/i.test(name))
+  return fs.readdirSync(directory).filter(name => /^(LICENSE|LICENCE|COPYING|NOTICE|UNLICENSE)(\.|$|-|_)/i.test(name))
     .map(name => path.join(directory, name)).filter(file => fs.statSync(file).isFile())
     .map(file => ({ path: relative(file), sha256: hash(file) }));
 }
@@ -24,9 +24,10 @@ const inventory = { schema: 1, platform: layout.platform, arch: layout.arch, ver
   ] };
 const missing = [];
 for (const [dir, meta] of Object.entries(require('../package-lock.json').packages)) {
-  if (!dir || meta.dev || !dir.includes('node_modules/')) continue;
+  if (!dir || (meta.dev && dir !== 'node_modules/pdfjs-dist') || !dir.includes('node_modules/')) continue;
   const directory = path.join(root, dir), pkg = JSON.parse(fs.readFileSync(path.join(directory, 'package.json'), 'utf8'));
   const files = notices(directory);
+  if (pkg.name === 'pdfjs-dist') files.push(...notices(path.join(directory,'cmaps')), ...notices(path.join(directory,'standard_fonts')));
   // neovim 5.5.0's npm tarball omits its upstream LICENSE-MIT. Retain the
   // exact npm gitHead license separately, rather than assuming MIT text.
   if (pkg.name === 'neovim' && pkg.version === '5.5.0' && !files.length) {

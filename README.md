@@ -1,8 +1,8 @@
-# VimCanvas 1.0.0-rc.5
+# VimCanvas 1.0.0-rc.6
 
-当前为 RC5 私密小范围测试版，不是稳定 `v1.0.0`。Windows x64 最新交付见 [RELEASE_RC5.txt](RELEASE_RC5.txt)，RC4 历史见 [RELEASE_RC4.txt](RELEASE_RC4.txt)。macOS 原生 Apple Silicon 构建包含 RC5 补全／浮窗局部遮挡修复；安装说明见 [MACOS_GUIDE.txt](MACOS_GUIDE.txt)，各批次实际验收及限制见 [MACOS_VALIDATION.md](MACOS_VALIDATION.md)。macOS 包为 ad-hoc 签名，未公证；Intel/Universal 和其他系统版本未验收。
+当前为 RC6 私密小范围测试候选版，不是稳定 `v1.0.0`。RC6 修复 LaTeX 论文的命令兼容、段落合并及高度，新增离线 PDF 插图第一页预览。Windows x64 最新已交付版本仍见 [RELEASE_RC5.txt](RELEASE_RC5.txt)，不能将本机 Mac 验证等同于 Windows RC6 通过。macOS 安装说明见 [MACOS_GUIDE.txt](MACOS_GUIDE.txt)，各批次实际验收及限制见 [MACOS_VALIDATION.md](MACOS_VALIDATION.md)。macOS 包为 ad-hoc 签名，未公证；Intel/Universal 和其他系统版本未验收。
 
-macOS 源码恢复、测试与打包（Node.js >=22.12，Git、Command Line Tools）：
+macOS 源码恢复、测试与打包（Node.js >=22.13，Git、Command Line Tools）：
 
 ```sh
 npm ci
@@ -83,9 +83,11 @@ RC5 修复补全菜单与插件浮窗出现时整篇文档退回源码的问题�
 - 不支持或不完整的公式保留原生源码；底栏提示保留源码的数量，悬停查看首个诊断。注释、verbatim/minted/lstlisting 等区域不渲染。
 - Markdown 与 LaTeX 已注册为独立格式提供器，共享光标显隐、缓存、图片安全桥接和 Neovim 虚拟行布局。插件接口、启停方式与限制见 [PREVIEW_PLUGINS.txt](PREVIEW_PLUGINS.txt)。这是开发者级可插拔接口，不是在线插件市场。
 
-这一版不需要 TeX 发行版；不编译整篇 PDF，不执行 `\input`、shell 命令或 TikZ，不支持文献/交叉引用排版。未支持的正文命令仍为源码，标题内未知命令也会回退源码。行内公式暂限单行，复杂内容可保持源码或使用独立公式块。
+RC6 按空行/结构边界合并连续正文，支持纯文本、常用文本样式、`\cite`/`\ref`/`\eqref` 的显式键名和公式内 `\label`/`\mbox`。预览高度根据实际字体和窗口宽度测量，修改预览字号也会重新布局。PDF 插图通过固定版本 PDF.js 在隔离 renderer/worker 中只绘制第一页，字体和编码数据全部随包，不需要 TeX、Poppler 或联网，不执行 PDF 脚本或链接。
 
-验证命令：`npm run test:latex`、`npm run test:latex-lazyvim`、`npm run test:renderer-state`。桌面测试为 `npm run test:latex-gui`，通过后截图/报告写入工作目录 `work/vimcanvas-latex-gui`。本轮解析、状态机与真实 Neovim/LazyVim 禅模式测试通过，但自动化环境的 Electron 在载入应用前退出，**GUI 视觉验收仍待正常桌面运行**。没有将旧截图当成本版验证。
+这仍不是完整 TeX 排版：不编译整篇 PDF、不执行 `\input`、shell 命令或 TikZ，不生成 BibTeX 文献编号或交叉引用编号；引用显示键名。REVTeX 的作者/浮动体/图注/参考文献等未支持命令保留源码。正文段落上限 16 KiB，测量超过 128 行的块保留源码，全文最多为前 256 个候选块预留高度。PDF 限制和安全边界见 [IMAGE_SUPPORT.txt](IMAGE_SUPPORT.txt)。
+
+验证命令：`npm run test:latex`、`npm run test:latex-lazyvim`、`npm run test:renderer-state`、`npm run test:latex-gui`、`npm run test:paper-gui`。论文级 GUI 测试包含长段落、20/28px 字号、宽窄窗口/缩放、PDF 像素、坏文件回退和脚本不执行；使用独立 profile 和临时副本。Mac 实际结果见验收报告；不再沿用早期 Windows GUI 无法启动的历史结论。
 
 ## 0.2.4 本地图片
 
@@ -146,7 +148,7 @@ RC5 修复补全菜单与插件浮窗出现时整篇文档退回源码的问题�
 
 ## Windows 快速启动
 
-要求：Node.js 22.12 或更新版本（当前锁定的 Electron 44 要求）。
+要求：Node.js 22.13 或更新版本（覆盖 Electron 44 与 PDF.js 构建依赖要求）。
 
 直接双击 `START_DEMO.cmd`。首次运行会：
 

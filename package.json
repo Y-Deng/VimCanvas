@@ -1,13 +1,13 @@
 {
   "name": "vimcanvas",
-  "version": "1.0.0-rc.5",
+  "version": "1.0.0-rc.6",
   "private": true,
   "author": "VimCanvas contributors",
   "license": "UNLICENSED",
   "description": "A real Neovim/LazyVim backend with a web-rendered Electron GUI and pluggable Markdown/LaTeX inline previews.",
   "main": "main.cjs",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.13.0"
   },
   "scripts": {
     "setup:runtime": "node scripts/install-runtime.cjs",
@@ -17,7 +17,7 @@
     "test:release:mac": "node scripts/release-smoke.cjs --mac",
     "test:packaged-gui:mac": "node scripts/packaged-gui-smoke.cjs",
     "test:mac-desktop": "npm run build && node scripts/test-gui-all.cjs macos-gui-smoke",
-    "build:renderer": "esbuild src/renderer.js --bundle --outfile=renderer/bundle.js --format=iife --platform=browser --target=chrome130 --loader:.woff=dataurl --loader:.woff2=dataurl --loader:.ttf=dataurl --loader:.svg=dataurl",
+    "build:renderer": "node scripts/build-renderer.cjs",
     "build": "npm run build:renderer",
     "test": "node scripts/test-all.cjs",
     "test:desktop": "node scripts/desktop-smoke.cjs",
@@ -48,6 +48,7 @@
     "test:latex": "node scripts/latex-preview-smoke.cjs && node scripts/latex-protocol-smoke.cjs",
     "test:latex-lazyvim": "node scripts/latex-protocol-smoke.cjs --lazyvim",
     "test:latex-gui": "npm run build:renderer && node scripts/run-electron.cjs scripts/latex-gui-smoke.cjs",
+    "test:paper-gui": "npm run build:renderer && node scripts/test-gui-all.cjs latex-paper-gui-smoke",
     "test:performance": "npm run build:renderer && node scripts/run-electron.cjs scripts/performance-gui.cjs",
     "test:gui": "npm run build:renderer && node scripts/run-electron.cjs scripts/gui-smoke.cjs",
     "test:lazyvim": "npm run build:renderer && node scripts/run-electron.cjs scripts/lazyvim-gui-smoke.cjs",
@@ -63,7 +64,8 @@
   },
   "devDependencies": {
     "electron": "44.7.0",
+    "electron-builder": "26.15.3",
     "esbuild": "0.28.2",
-    "electron-builder": "26.15.3"
+    "pdfjs-dist": "6.4.299"
   }
 }

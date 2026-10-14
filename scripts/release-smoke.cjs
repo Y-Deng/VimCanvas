@@ -27,7 +27,7 @@ const executableRelative = mac ? 'Contents/MacOS/VimCanvas' : 'VimCanvas.exe';
 assert(fs.existsSync(path.join(appRoot, executableRelative)), 'Build the native package first');
 const archive = path.join(resources, 'app.asar');
 assert.equal(JSON.parse(asar.extractFile(archive, 'package.json')).version, version, 'Stale packaged version');
-const sources = ['main.cjs', 'preload.cjs', 'renderer/bundle.js', 'renderer/bundle.css',
+const sources = ['main.cjs', 'preload.cjs', 'renderer/bundle.js', 'renderer/bundle.css', 'renderer/pdf.worker.mjs',
   'renderer/index.html', 'renderer/app.css', 'TESTING_GUIDE.txt', 'DISTRIBUTION_INVENTORY.json'];
 if (mac) sources.push('MACOS_GUIDE.txt');
 for (const directory of ['src', 'runtime']) {

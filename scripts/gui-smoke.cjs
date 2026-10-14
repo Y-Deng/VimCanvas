@@ -49,6 +49,22 @@ async function run(win) {
     win.webContents.sendInputEvent({ type: 'keyUp', keyCode: key });
   };
   const type = async text => { for (const key of text) { press(key); await delay(15); } };
+  const writeFixture = async label => {
+    // ':' changes Chromium focus asynchronously. Sending 'w' after an
+    // arbitrary 15ms delay can hit the previous input target on a busy Mac.
+    // Keep native key injection, but wait for the real mode/focus transition
+    // and verify Neovim received the command before submitting it.
+    press(':');
+    await waitFor(`document.querySelector('#mode-status').textContent === 'COMMAND' && document.activeElement.id === 'ime-input'`, 'write command input ready');
+    await type('w');
+    const client = require('../main.cjs').getNvimForTest();
+    const deadline = Date.now() + 3000;
+    let command;
+    do { command = await client.request('nvim_eval', ['getcmdline()']); if(command === 'w') break; await delay(20); } while(Date.now() < deadline);
+    assert.equal(command, 'w', 'native write command must reach Neovim');
+    press('Enter', false);
+    await waitFor(`window.__qaBuffer.modified === false && document.querySelector('#mode-status').textContent === 'NORMAL'`, label);
+  };
   const go = async line => {
     await type(`${line}gg`);
     await waitFor(`window.__qaBuffer?.cursorLine === ${line - 1}`, 'cursor at line ' + line);
@@ -199,14 +215,13 @@ async function run(win) {
   await waitFor(`window.__qaBuffer.text.includes('中文测试')`, 'Chinese text committed to real buffer');
   press('Escape', false);
   await waitFor(`document.querySelector('#mode-status').textContent === 'NORMAL'`, 'Normal after Chinese input');
-  await type(':w'); press('Enter', false);
-  await waitFor(`window.__qaBuffer.modified === false`, 'write command clears modified state');
+  await writeFixture('write command clears modified state');
   assert(fs.readFileSync(fixture, 'utf8').includes('中文测试'));
   log('PASS saved Chinese content verified on disk');
   press('u');
   await waitFor(`window.__qaBuffer.text === ${JSON.stringify(original)}`, 'undo Chinese insertion');
-  await type(':w'); press('Enter', false);
-  await waitFor(`window.__qaBuffer.modified === false`, 'restore test fixture');
+  await writeFixture('restore test fixture');
+  assert.equal(fs.readFileSync(fixture,'utf8'), original+'\n', 'restored file must also match on disk');
   fs.writeFileSync(path.join(output, 'events.json'), JSON.stringify(await evaluate(`({events:window.__qaEvents,errors:window.__qaErrors})`), null, 2));
   const pixels = await evaluate(`(() => {const c=document.querySelector('#nvim-canvas'); return {width:c.width,height:c.height};})()`);
   assert(pixels.width > 0 && pixels.height > 0);

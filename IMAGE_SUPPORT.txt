@@ -1,5 +1,21 @@
-VimCanvas 0.2.4 — Local Markdown images
-Date: 2026-10-11
+VimCanvas RC6 — Local Markdown / LaTeX images
+Date: 2026-10-14
+
+RC6 UPDATE
+PDF first-page previews are supported offline via pinned PDF.js 6.4.299.
+Existing path, symlink, byte-size, sender and buffer checks still apply.
+Only page drawing is used: no PDF scripting, form/annotation viewer, links,
+attachments or network fetches. Font/CMap assets and their licenses are bundled.
+Parsing uses dedicated workers (two concurrent, eight pending jobs maximum),
+15-second timeout, <=2048 pixels per output edge, and an 8M-pixel embedded-image
+limit. PDF preview cache: <=16 results / 24 MiB encoded input+output. These are
+resource bounds, not a hard process-memory guarantee against arbitrary PDFs.
+Encrypted/unsupported/malformed PDFs show an error placeholder. Multi-page PDFs
+explicitly display "PDF 第 1/N 页"; EPS and full-size PDF viewing remain unsupported.
+PDF.js is a build dependency; its optional Node/native Canvas modules are not
+needed or shipped. Production rendering stays inside the sandboxed browser.
+Current Mac GUI evidence is in MACOS_VALIDATION.md. The sections below preserve
+the original 0.2.4 implementation and historical test results.
 
 USAGE
 Save the Markdown file, then put images in the same folder or a child folder:

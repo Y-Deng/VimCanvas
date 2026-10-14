@@ -9,7 +9,7 @@ const output = path.join(root, 'work');
 fs.mkdirSync(output, { recursive: true });
 // Run the remaining navigation gate first, so a failure does not require
 // repeating the longer LazyVim suite before diagnostics are available.
-const all = ['performance-gui', 'gui-smoke', 'image-gui-smoke', 'latex-gui-smoke', 'ui-zoom-gui-smoke', 'settings-gui-smoke', 'desktop-gui-smoke', 'lazyvim-gui-smoke'];
+const all = ['performance-gui', 'gui-smoke', 'image-gui-smoke', 'latex-gui-smoke', 'latex-paper-gui-smoke', 'ui-zoom-gui-smoke', 'settings-gui-smoke', 'desktop-gui-smoke', 'lazyvim-gui-smoke'];
 const scripts = process.argv.length > 2 ? process.argv.slice(2) : all;
 if (scripts.some(name => ![...all, 'macos-gui-smoke'].includes(name))) throw new Error('Unknown GUI suite');
 const runId = randomUUID();
