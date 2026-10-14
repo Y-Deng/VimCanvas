@@ -34,4 +34,16 @@ VimCanvas 1.0.0-rc.5 — 私密小范围测试交付
 - 更新前的 app.asar 与运行时清单保存在
   backups/installed-before-rc5-20261014；完整 RC4 包仍按 RELEASE_RC4.txt 保留。
 
+GitHub Windows CI
+- 源码提交：3b3ab64073e14942148d0a4d3d5c92230cbca283。
+- 运行：https://github.com/Y-Deng/VimCanvas/actions/runs/38534499288
+- 后台 20/20、核心 Electron GUI 7/7、许可清单、NSIS/ZIP 构建及发布包
+  验证全部通过。
+- Artifact ID：11879803353；下载：
+  https://github.com/Y-Deng/VimCanvas/actions/runs/38534499288/artifacts/11879803353
+  当前到期时间为 2027-01-12。
+- 云端已生成 RC5 NSIS，但本机经临时中转下载速度约 0.1 MB/s，已停止非必要
+  下载。系统中的应用内容已由同一 RC5 文件树更新并逐文件验证；本轮仍不把
+  “构建安装器成功”写成“NSIS 覆盖安装已人工验收”。
+
 历史证据、RC4 云端安装器及其哈希保留在 RELEASE_RC4.txt；不得把 RC4 哈希用于 RC5。
