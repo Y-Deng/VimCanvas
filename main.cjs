@@ -32,6 +32,10 @@ let forceBufferContent = false;
 let uiRevision = 0;
 let closeApproved = false;
 let closePending = false;
+let quitRequested = false;
+let backendReady = false;
+let launchTargetsRead = false;
+let lifecycleGeneration = 0;
 let lastSize = { columns: 90, rows: 30 };
 let store = null;
 let desktop = null;
@@ -44,6 +48,24 @@ let actionPending = Promise.resolve();
 let queuedTargets = [];
 let recovering = false;
 const watchedImages = new Map();
+
+// Finder can deliver open-file before ready, before the window, or while the
+// RPC connection is still being attached. Register immediately and queue it.
+app.on('open-file', (event, file) => {
+  event.preventDefault();
+  if (typeof file !== 'string' || !path.isAbsolute(file)) return;
+  openExternalTargets([file]);
+});
+
+function openExternalTargets(targets) {
+  if (backendReady && windowRef) perform('open-paths', targets);
+  else queuedTargets.push(...targets);
+  if (!windowRef && store && !shuttingDown) createWindow();
+  if (windowRef) {
+    if (windowRef.isMinimized?.()) windowRef.restore();
+    windowRef.show?.(); windowRef.focus?.();
+  }
+}
 
 function reportError(error) {
   store?.log(error.stack || error.message || error);
@@ -68,6 +90,11 @@ function perform(action, payload) {
       else if (action === 'save') result = await desktop.save();
       else if (action === 'save-as') result = await desktop.save(true);
       else if (action === 'save-all') result = await desktop.saveAll();
+      else if (action === 'native-edit') {
+        const method = { copy: 'copy', cut: 'cut', paste: 'paste', undo: 'undo', redo: 'redo', 'select-all': 'selectAll' }[payload];
+        if (typeof method !== 'string') throw new Error('无效文字编辑操作');
+        windowRef?.webContents[method]();
+      }
       else if (action === 'rename') result = await desktop.rename();
       else if (action === 'trash') result = await desktop.trash();
       else if (action === 'recover') result = await desktop.recover();
@@ -77,6 +104,14 @@ function perform(action, payload) {
         await restartBackend({ repair: true });
       }
       else if (action === 'paste') await nvim.request('nvim_paste', [await clipboard.readText(), true, -1]);
+      else if (action === 'select-all') {
+        // The bundled user keymaps intentionally map V to block selection.
+        // A GUI Select All must still select full lines through Neovim itself.
+        await nvim.request('nvim_exec_lua', ["vim.cmd.normal({args={'ggVG'},bang=true})", []]);
+      }
+      else if (action === 'undo' || action === 'redo') {
+        await nvim.request('nvim_input', [{ undo: '<Esc>u', redo: '<Esc><C-r>' }[action]]);
+      }
       else if (action === 'copy' || action === 'cut') {
         const mode = (await nvim.request('nvim_get_mode', [])).mode;
         if (!['v', 'V', '\u0016'].includes(mode)) throw new Error('请先在 Visual 模式选择文本');
@@ -119,9 +154,10 @@ function windowsPathToWsl(input) {
 function resolveLaunchSpec(base = process.env) {
   base = compatibleEnvironment(base);
   const spec = resolveBackend(base, runtimeOptions);
-  const targets = commandLineTargets(process.argv, Boolean(app.isPackaged));
-  const startFile = path.resolve(targets[0] || base.VIMCANVAS_START_FILE || runtimeOptions.welcomeFile || DEFAULT_FILE);
-  queuedTargets.push(...targets.slice(1));
+  const targets = launchTargetsRead ? [] : commandLineTargets(process.argv, Boolean(app.isPackaged));
+  launchTargetsRead = true;
+  const startFile = path.resolve(queuedTargets.shift() || targets.shift() || currentSpec?.startFile || base.VIMCANVAS_START_FILE || runtimeOptions.welcomeFile || DEFAULT_FILE);
+  queuedTargets.push(...targets);
   // GUI-owned recovery copies avoid blocking startup on an orphaned E325 swap
   // prompt. Advanced users can still explicitly enable Neovim's own swap files.
   const swapArgs = base.VIMCANVAS_USE_SWAP === '1' ? [] : ['-n'];
@@ -192,6 +228,7 @@ function scheduleBufferPublish() {
 }
 
 function cancelBackendWork() {
+  backendReady = false;
   clearTimeout(bufferTimer); bufferTimer = null;
   clearInterval(externalTimer); externalTimer = null;
   bufferPublishPending = false;
@@ -218,13 +255,14 @@ async function startNeovim(base = process.env) {
     windowsHide: true,
     stdio: ['pipe', 'pipe', 'pipe'],
   });
+  const child = nvimProcess;
 
   // Surface ENOENT/EACCES through the existing startup dialog instead of
   // leaving the RPC attachment waiting for a process that never started.
   await new Promise((resolve, reject) => {
     const startingProcess = nvimProcess;
     const onError = error => {
-      nvimProcess = null;
+      if (nvimProcess === startingProcess) nvimProcess = null;
       reject(backendStartError(error, spec));
     };
     startingProcess.once('error', onError);
@@ -234,7 +272,7 @@ async function startNeovim(base = process.env) {
     });
   });
 
-  const child = nvimProcess;
+  if (child !== nvimProcess) throw new Error('Neovim startup superseded by a closed/reopened window');
   child.stderr.on('data', (chunk) => {
     const message = chunk.toString().trim();
     if (message) send('nvim:status', { level: 'warning', message });
@@ -287,7 +325,9 @@ async function startNeovim(base = process.env) {
     if (method === 'vimcanvas:clipboard' && clipboard) {
       const lines = args[0];
       if (Array.isArray(lines) && lines.every(x => typeof x === 'string')) {
-        lastClipboard = { text: lines.join('\n') + (args[1] === 'V' ? '\n' : ''), type: args[1] };
+        // Neovim's provider includes a trailing empty element for linewise
+        // copies. Preserve intentional blank lines without adding another one.
+        lastClipboard = { text: lines.join('\n') + (args[1] === 'V' && lines.at(-1) !== '' ? '\n' : ''), type: args[1] };
         Promise.resolve(clipboard.writeText(lastClipboard.text)).catch(reportError);
       }
     }
@@ -334,6 +374,7 @@ async function startNeovim(base = process.env) {
   const profileLabel = spec.profile.name === 'user' ? 'user · 宿主机配置' : `${spec.profile.name} · 隔离环境`;
   send('nvim:status', { level: 'ready', message: `已连接 [${profileLabel}]：${spec.command}` });
   await publishBuffer();
+  backendReady = true;
   if (queuedTargets.length && spec.backend === 'native') {
     const pending = queuedTargets; queuedTargets = []; await desktop.open(pending);
   }
@@ -487,15 +528,17 @@ async function requestWindowClose() {
           buttons: ['保存并退出', '放弃修改', '取消'],
           defaultId: 2, cancelId: 2, noLink: true,
         });
-        if (response === 2) return;
-        if (response === 0 && !await desktop.saveAll()) return;
+        if (response === 2) { quitRequested = false; return; }
+        if (response === 0 && !await desktop.saveAll()) { quitRequested = false; return; }
       }
     }
     // Closing a disconnected window must retain the crashed backend's copies.
     if (nvim) store?.discardCurrent();
     closeApproved = true;
     windowRef?.close();
+    if (quitRequested) app.quit();
   } catch (error) {
+    quitRequested = false;
     send('nvim:status', { level: 'warning', message: `未退出：${error.message}` });
     await dialog.showMessageBox(windowRef, {
       type: 'error', title: '无法保存并退出',
@@ -507,12 +550,14 @@ async function requestWindowClose() {
 }
 
 async function startWithErrorDialog() {
+  const generation = lifecycleGeneration;
   let base = process.env;
   while (windowRef && !windowRef.isDestroyed() && !shuttingDown) {
     try {
       await startNeovim(base);
       return;
     } catch (error) {
+      if (generation !== lifecycleGeneration) return;
       // A failure after spawn (e.g. RPC/protocol initialization) must not leave
       // an orphan backend running while the user retries or repairs the app.
       const failedChild = nvimProcess;
@@ -538,6 +583,10 @@ async function startWithErrorDialog() {
 }
 
 function createWindow() {
+  lifecycleGeneration++;
+  closeApproved = false;
+  closePending = false;
+  shuttingDown = false;
   windowRef = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -558,11 +607,19 @@ function createWindow() {
     requestWindowClose();
   });
 
-  windowRef.removeMenu();
+  if (process.platform !== 'darwin') windowRef.removeMenu();
   installUiZoom(windowRef.webContents, process.platform, {
     initial: store?.settings.zoom || 100,
     onChange(percent) { if (store) { store.settings.zoom = percent; try { store.save(); } catch (error) { reportError(error); } } },
   });
+  if (process.platform === 'darwin') {
+    require('./src/mac-shortcuts.cjs').installMacShortcuts(windowRef.webContents, action => {
+      if (action === 'quit') app.quit();
+      else if (action === 'close') windowRef?.close();
+      else if (['copy', 'cut', 'paste', 'undo', 'redo', 'select-all'].includes(action)) send('desktop:edit', action);
+      else perform(action);
+    });
+  }
   windowRef.webContents.on('render-process-gone', (_event, details) => {
     try { store?.flush(); } catch (error) { reportError(error); }
     store?.log('Renderer stopped: ' + details.reason);
@@ -579,7 +636,23 @@ function createWindow() {
     if (nvim) restartBackend().catch(reportError);
     else startWithErrorDialog().catch(error => send('nvim:status', { level: 'error', message: error.message }));
   });
-  windowRef.on('closed', () => { windowRef = null; });
+  windowRef.on('closed', () => {
+    windowRef = null;
+    stopBackend();
+  });
+}
+
+function stopBackend() {
+  lifecycleGeneration++;
+  cancelBackendWork();
+  const client = nvim, child = nvimProcess;
+  nvim = null; nvimProcess = null;
+  currentSpec = null;
+  client?.rpcSession.disconnect();
+  try { store?.flush(); } catch (error) { store?.log(error.message); }
+  for (const [file, listener] of watchedImages) fs.unwatchFile(file, listener);
+  watchedImages.clear();
+  if (child && !child.killed) child.kill();
 }
 
 const brandMigration = configureUserData(app);
@@ -589,16 +662,9 @@ if (!hasSingleInstanceLock) {
   app.quit();
 } else {
   app.on('second-instance', (_event, argv, cwd) => {
-    if (!windowRef) return;
-    if (windowRef.isMinimized()) windowRef.restore();
-    windowRef.show();
-    windowRef.focus();
     try {
       const targets = commandLineTargets(argv || [], Boolean(app.isPackaged), cwd);
-      if (targets.length) {
-        if (nvim) perform('open-paths', targets);
-        else queuedTargets.push(...targets);
-      }
+      openExternalTargets(targets);
     } catch (error) { reportError(error); }
   });
 
@@ -616,16 +682,26 @@ if (!hasSingleInstanceLock) {
     createWindow();
     if (Menu) {
       const item = (label, action, accelerator) => ({ label, accelerator, click: () => perform(action) });
+      const mac = process.platform === 'darwin';
+      const shortcut = (macKey, winKey) => mac ? macKey : winKey;
+      const edit = (label, action, accelerator) => ({ label, accelerator,
+        click: () => send('desktop:edit', action) });
       Menu.setApplicationMenu(Menu.buildFromTemplate([
-        { label: '文件', submenu: [item('新建', 'new', 'Ctrl+Shift+N'), item('打开文件…', 'open-file', 'Ctrl+Shift+O'),
-          item('打开文件夹…', 'open-folder', 'Ctrl+Alt+O'), { type: 'separator' }, item('保存', 'save', 'Ctrl+S'),
-          item('另存为…', 'save-as', 'Ctrl+Shift+S'), item('全部保存', 'save-all'), item('重命名…', 'rename'),
-          item('移入回收站…', 'trash'), { type: 'separator' }, { label: '退出', click: () => app.quit() }] },
-        { label: '编辑', submenu: [item('复制选区', 'copy', 'Ctrl+Shift+C'), item('剪切选区', 'cut', 'Ctrl+Shift+X'),
-          item('粘贴', 'paste', 'Ctrl+Shift+V')] },
+        ...(mac ? [{ label: 'VimCanvas', submenu: [item('关于 VimCanvas', 'about'), { type: 'separator' },
+          { role: 'services' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' },
+          { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] }] : []),
+        { label: '文件', submenu: [item('新建', 'new', shortcut('Cmd+N', 'Ctrl+Shift+N')), item('打开文件…', 'open-file', shortcut('Cmd+O', 'Ctrl+Shift+O')),
+          item('打开文件夹…', 'open-folder', shortcut('Cmd+Shift+O', 'Ctrl+Alt+O')), { type: 'separator' }, item('保存', 'save', 'CommandOrControl+S'),
+          item('另存为…', 'save-as', 'CommandOrControl+Shift+S'), item('全部保存', 'save-all'), item('重命名…', 'rename'),
+          item('移入回收站…', 'trash'), { type: 'separator' }, mac ? { role: 'close' } : { label: '退出', click: () => app.quit() }] },
+        { label: '编辑', submenu: [
+          ...(mac ? [edit('撤销', 'undo', 'Cmd+Z'), edit('重做', 'redo', 'Cmd+Shift+Z'), { type: 'separator' }] : []),
+          edit('复制选区', 'copy', shortcut('Cmd+C', 'Ctrl+Shift+C')), edit('剪切选区', 'cut', shortcut('Cmd+X', 'Ctrl+Shift+X')),
+          edit('粘贴', 'paste', shortcut('Cmd+V', 'Ctrl+Shift+V')), ...(mac ? [edit('全选', 'select-all', 'Cmd+A')] : [])] },
         { label: '工具', submenu: [item('恢复未保存副本…', 'recover'), item('重新连接 Neovim', 'reconnect'),
           item('修复内置运行时（保留配置与备份）', 'repair'), item('打开配置目录', 'config-folder'), item('打开恢复与日志目录', 'data-folder'), item('清除图片缓存', 'clear-cache')] },
         { label: '帮助', submenu: [item('复制诊断报告', 'diagnostics'), item('查看发布版本', 'updates'), item('关于', 'about')] },
+        ...(mac ? [{ role: 'windowMenu' }] : []),
       ]));
     }
     app.on('activate', () => {
@@ -637,15 +713,12 @@ if (!hasSingleInstanceLock) {
 app.on('before-quit', event => {
   if (!closeApproved && windowRef && !windowRef.isDestroyed()) {
     event.preventDefault();
+    quitRequested = true;
     requestWindowClose();
     return;
   }
   shuttingDown = true;
-  cancelBackendWork();
-  nvim?.rpcSession.disconnect();
-  try { store?.flush(); } catch (error) { store?.log(error.message); }
-  for (const [file, listener] of watchedImages) fs.unwatchFile(file, listener);
-  if (nvimProcess && !nvimProcess.killed) nvimProcess.kill();
+  stopBackend();
 });
 
 app.on('window-all-closed', () => {

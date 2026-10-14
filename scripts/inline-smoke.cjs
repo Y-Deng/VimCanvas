@@ -14,7 +14,7 @@ const root = path.resolve(__dirname, '..');
 async function run() {
   const { marked } = await import('marked');
   const { default: markedKatex } = await import('marked-katex-extension');
-  marked.use(markedKatex({ throwOnError: false, nonStandard: true }));
+  marked.use(require('../src/markdown-math.cjs').withBlockMathStart(markedKatex({ throwOnError: false, nonStandard: true })));
   const source = fs.readFileSync(path.join(root, 'examples', 'welcome.md'), 'utf8');
   const blocks = collectInlineBlocks(source, marked.lexer(source));
   const kinds = new Set(blocks.map((block) => block.kind));
@@ -50,6 +50,19 @@ async function run() {
   assert.deepEqual(newBufferBlocks.map(block => [block.kind, block.start, block.end]), [
     ['heading', 0, 0], ['paragraph', 2, 2], ['paragraph', 4, 4], ['math', 6, 8],
   ]);
+  for (const newline of ['\n', '\r\n']) {
+    const adjacent = ['紧邻公式的前句', '$$', 'x^2+y^2=z^2', '$$', '后句'].join(newline);
+    const actual = collectInlineBlocks(adjacent, marked.lexer(adjacent));
+    assert.deepEqual(actual.map(block => [block.kind, block.start, block.end]), [
+      ['paragraph', 0, 0], ['math', 1, 3], ['paragraph', 4, 4],
+    ]);
+    assert.match(marked.parse(adjacent), /katex-display/);
+    assert.equal(actual[1].source, '$$\nx^2+y^2=z^2\n$$');
+  }
+  const fenced = '```text\nBefore\n$$\nx^2\n$$\n```';
+  assert.deepEqual(collectInlineBlocks(fenced, marked.lexer(fenced)).map(block => block.kind), ['code']);
+  assert(!/katex/.test(marked.parse('Before\n$$\nincomplete')));
+  process.stdout.write('[OK] Adjacent display math retains exact source ranges; fenced/incomplete math stays source\n');
   // Marked omits a duplicate reference definition from the public token list.
   // The following visible paragraph must still map to its actual source lines.
   const omittedTokenSource = '|1|2|\n \n\n[a]: x\n</div>\n \n\n[a]: x\n|1|2|\nA-->B';

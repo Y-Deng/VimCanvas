@@ -3,7 +3,7 @@ const {spawn}=require('node:child_process');
 const fs=require('node:fs');
 const path=require('node:path');
 const assert=require('node:assert/strict');
-const {attach}=require('neovim');
+const {attachManagedNvim:attach}=require('../src/rpc-session.cjs');
 const {backendProfile}=require('../src/backend-profile.cjs');
 const {createLatexProvider}=require('../src/latex-preview.cjs');
 const provider=createLatexProvider(require('katex'));
@@ -13,10 +13,9 @@ const log=s=>process.stdout.write(s+'\n');
 const fail=e=>{process.stderr.write((e.stack||e)+'\n');process.exitCode=1;};
 async function run(){
   const lazy=process.argv.includes('--lazyvim');
-  const profile=lazy?backendProfile({...process.env,VIMCANVAS_PROFILE:'lazyvim'}):null;
-  const binary=process.env.VIMCANVAS_NVIM||(process.platform==='win32'?path.join(root,'vendor/nvim/nvim-win64/bin/nvim.exe'):'nvim');
-  const proc=spawn(binary,[...(profile?profile.args:['--clean']),'--embed','-n'],{
-    cwd:root,stdio:['pipe','pipe','pipe'],windowsHide:true,...(profile?{env:profile.env}:{})});
+  const {profile,command:binary}=require('../src/backend-launch.cjs').resolveBackend({...process.env,VIMCANVAS_PROFILE:lazy?'lazyvim':'clean',VIMCANVAS_BACKEND:'native'});
+  const proc=spawn(binary,[...profile.args,'--cmd','let g:vimcanvas_release=1','--headless','--embed','-n'],{
+    cwd:root,stdio:['pipe','pipe','pipe'],windowsHide:true,env:profile.env});
   proc.on('error',fail);
   const client=attach({proc,options:{logger:{debug(){},info(){},warn(){},error(){}}}});
   client.on('notification',()=>{});

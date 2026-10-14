@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
-const output = path.resolve(process.env.VIMCANVAS_QA_OUTPUT || path.join(root, '../../work/vimcanvas-qa'));
+const output = path.resolve(process.env.VIMCANVAS_QA_OUTPUT || path.join(root, 'work/vimcanvas-qa'));
 fs.mkdirSync(output, { recursive: true });
 fs.cpSync(path.join(root, 'examples/images'), path.join(output, 'images'), { recursive: true });
 const original = fs.readFileSync(path.join(root, 'examples/welcome.md'), 'utf8').replaceAll('\r\n', '\n').trimEnd();
@@ -151,8 +151,13 @@ async function run(win) {
   press('Escape', false);
   await waitFor(`document.querySelector('#mode-status').textContent === 'NORMAL'`, 'command Escape restores Normal');
   win.webContents.setZoomFactor(1);
+  const wideColumns = await evaluate('window.__vimcanvasTest.presentation().columns');
   win.setSize(1000, 700);
-  await waitFor(`document.querySelector('#grid-status').textContent.startsWith('109')`, 'narrow window resized');
+  await waitFor(`(() => {
+    const canvas = document.querySelector('#canvas-shell');
+    const columns = Number(document.querySelector('#grid-status').textContent.split(' ')[0]);
+    return columns < ${wideColumns} && columns === Math.floor(canvas.clientWidth / window.__vimcanvasTest.presentation().cellWidth);
+  })()`, 'narrow window resized');
   await go(1);
   await go(17);
   await waitFor(`window.__qaBuffer.lineLayout.some(l => l.endRow-l.row > 1)`, 'wrapped source lines measured by Neovim');

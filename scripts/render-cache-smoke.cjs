@@ -10,7 +10,7 @@ async function run() {
   const { marked } = await import('marked');
   const { default: markedKatex } = await import('marked-katex-extension');
   marked.use({ gfm: true, breaks: false });
-  marked.use(markedKatex({ throwOnError: false, nonStandard: true }));
+  marked.use(require('../src/markdown-math.cjs').withBlockMathStart(markedKatex({ throwOnError: false, nonStandard: true })));
   const cache = new InlineDocumentCache(text => marked.lexer(text));
   const first = cache.get({ bufferId: 1, changedtick: 1, text: '# Title\n\nSame\n\nSame\n' });
   assert.equal(new Set(first.map(b => b.id)).size, first.length);

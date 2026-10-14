@@ -1,6 +1,6 @@
 'use strict';
 const { spawn } = require('node:child_process');
-const { attach } = require('neovim');
+const { attachManagedNvim: attach } = require('../src/rpc-session.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -12,11 +12,9 @@ const fail = error => { process.stderr.write(`${error.stack || error}\n`); proce
 
 async function run() {
   const useLazyVim = process.argv.includes('--lazyvim');
-  const profile = useLazyVim ? backendProfile({...process.env, VIMCANVAS_PROFILE:'lazyvim'}) : null;
-  const binary = process.env.VIMCANVAS_NVIM || (process.platform === 'win32'
-    ? path.join(root, 'vendor/nvim/nvim-win64/bin/nvim.exe') : 'nvim');
-  const proc = spawn(binary, [...(profile ? profile.args : ['--clean']), '--embed', '-n', path.join(root, 'examples/welcome.md')], {
-    cwd: root, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, ...(profile ? {env:profile.env} : {}) });
+  const { profile, command: binary } = require('../src/backend-launch.cjs').resolveBackend({ ...process.env, VIMCANVAS_PROFILE: useLazyVim ? 'lazyvim' : 'clean', VIMCANVAS_BACKEND: 'native' });
+  const proc = spawn(binary, [...profile.args, '--cmd', 'let g:vimcanvas_release=1', '--headless', '--embed', '-n', path.join(root, 'examples/welcome.md')], {
+    cwd: root, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env: profile.env });
   proc.on('error', fail);
   const timer = setTimeout(() => { fail('FAIL image protocol timeout'); proc.kill(); }, 20000);
   const client = attach({ proc, options: { logger: { debug(){},info(){},warn(){},error(){} } } });

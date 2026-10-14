@@ -23,7 +23,7 @@ async function run() {
   assert.equal(changed.images[0].href, 'b.png');
   console.log('PASS inline/reference/linked image parsing and resolved-reference cache invalidation');
 
-  const work = path.resolve(__dirname, '../../../work');
+  const work = path.resolve(__dirname, '../work');
   await fs.mkdir(work, { recursive: true });
   const dir = await fs.mkdtemp(path.join(work, 'image-smoke-'));
   const document = path.join(dir, 'note.md');

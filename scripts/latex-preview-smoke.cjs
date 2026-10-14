@@ -11,7 +11,7 @@ const { InlineDocumentCache } = require('../src/render-cache.cjs');
 async function run() {
   const { marked } = await import('marked');
   const { default: markedKatex } = await import('marked-katex-extension');
-  marked.use(markedKatex({throwOnError:false,nonStandard:true}));
+  marked.use(require('../src/markdown-math.cjs').withBlockMathStart(markedKatex({throwOnError:false,nonStandard:true})));
   const source = fs.readFileSync(path.join(__dirname, '../examples/welcome.tex'), 'utf8');
   let renders = 0;
   const countedKatex = {renderToString(...args){renders++;return katex.renderToString(...args);}};

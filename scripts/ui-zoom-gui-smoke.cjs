@@ -37,7 +37,7 @@ async function run() {
       header:document.querySelector('.topbar').getBoundingClientRect().height};
   })()`);
   const shortcut = key => {
-    for (const type of ['keyDown', 'keyUp']) win.webContents.sendInputEvent({ type, keyCode: key, modifiers: ['control'] });
+    for (const type of ['keyDown', 'keyUp']) win.webContents.sendInputEvent({ type, keyCode: key, modifiers: [process.platform === 'darwin' ? 'meta' : 'control'] });
   };
   win.show(); win.focus();
   await evaluate("document.querySelector('#nvim-canvas').focus()");

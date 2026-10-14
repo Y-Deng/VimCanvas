@@ -1,0 +1,53 @@
+name: macOS arm64 candidate checks
+# Explicit dispatch only: no publication and no unsolicited billed CI runs.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.19.0'
+          cache: npm
+      - name: Verify native target
+        run: |
+          sw_vers
+          test "$(uname -m)" = arm64
+          node -e "if(process.platform!=='darwin'||process.arch!=='arm64')process.exit(1)"
+      - run: npm ci
+      - run: node node_modules/electron/install.js
+      - run: npm run setup:runtime
+      - run: npm run build
+      - run: npm run check
+      - run: npm test
+      - name: Core and macOS desktop regression
+        run: node scripts/test-gui-all.cjs performance-gui gui-smoke image-gui-smoke latex-gui-smoke ui-zoom-gui-smoke settings-gui-smoke desktop-gui-smoke macos-gui-smoke
+      - run: npm run package:mac
+      - run: npm run test:release:mac
+      - run: npm run test:packaged-gui:mac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vimcanvas-macos-arm64-rc
+          path: |
+            dist/*-mac-arm64.dmg
+            dist/*-mac-arm64.zip
+            dist/SHA256SUMS-mac-arm64.txt
+            work/test-report.json
+            work/release-report-mac.json
+            work/packaged-gui-report-mac.json
+            work/packaged-gui-*/report.json
+            work/packaged-gui-*/*.png
+            work/gui-suite-report.json
+            work/gui-suite-runs/**/*.json
+            work/gui-suite-runs/**/report.txt
+            work/gui-suite-runs/**/*.png
+            work/release-build-darwin-arm64.json
+            DISTRIBUTION_INVENTORY.json
+      # Native IME, external screens, a separate clean Mac, Developer ID and
+      # notarization remain explicit acceptance work; this workflow publishes nothing.

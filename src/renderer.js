@@ -3,6 +3,7 @@ import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import { marked } from 'marked';
 import markedKatex from 'marked-katex-extension';
+import { withBlockMathStart } from './markdown-math.cjs';
 import mermaid from 'mermaid';
 import { version } from '../package.json';
 import { installDesktopUi } from './desktop-ui.js';
@@ -22,7 +23,7 @@ import {
 } from './inline-blocks.cjs';
 
 marked.use({ gfm: true, breaks: false });
-marked.use(markedKatex({ throwOnError: false, nonStandard: true }));
+marked.use(withBlockMathStart(markedKatex({ throwOnError: false, nonStandard: true })));
 let displaySettings = loadDisplaySettings(window.localStorage);
 
 function configureMermaid(fontFamily) {
@@ -672,6 +673,15 @@ const specialKeys = new Map([
 
 function handleKeydown(event) {
   if (event.isComposing || state.composing) return;
+  // macOS Option produces text/dead keys. Let the text input commit it rather
+  // than converting the composed character into a Neovim Alt mapping.
+  if (window.vimcanvas.platform === 'darwin' && event.altKey && !event.ctrlKey && !event.metaKey
+      && (event.key === 'Dead' || event.key.length === 1)) {
+    if (!acceptsBrowserText() && event.key !== 'Dead') {
+      event.preventDefault(); window.vimcanvas.input(encodeLiteralText(event.key));
+    }
+    return;
+  }
   committedComposition = '';
   let keyName = specialKeys.get(event.key);
   if (!keyName && /^F\d{1,2}$/.test(event.key)) keyName = event.key;
@@ -1194,6 +1204,7 @@ if (window.vimcanvas.testMode) {
   window.__vimcanvasTest = Object.freeze({
     buffer: () => snapshotStore.current,
     presentation: () => ({ mode: state.mode, redrawIncomplete: state.redrawIncomplete, uiRevision: state.uiRevision,
+      columns: state.columns, cellWidth: state.cellWidth,
       sourceCursorLine: state.sourceCursorLine, bufferCursorLine: state.buffer?.cursorLine,
       bufferRevision: state.buffer?.uiRevision, layoutPending: state.layoutPending,
       framePending: frameHandle !== null, inlinePending: inlineRequested }),

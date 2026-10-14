@@ -64,6 +64,7 @@ async function createRendererHarness({ realTimers = false } = {}) {
     refreshBuffer(){refreshes++;},onBuffer(fn){callbacks.buffer=fn;},onRedraw(fn){callbacks.redraw=fn;},onStatus(fn){callbacks.status=fn;},onZoom(fn){callbacks.zoom=fn;}}};
   let testRegistry;
   const sandbox={document,window,performance,marked,markedKatex,katex:require('katex'),
+    ...require('../src/markdown-math.cjs'),
     createPreviewRegistry(options){return testRegistry=createPreviewRegistry(options);},version:'test',
     DOMPurify:{sanitize:x=>x},mermaid:{initialize(){},render(){return new Promise(resolve=>diagramJobs.push(resolve));}},
     InlineDocumentCache,BufferSnapshotStore,...inline,...displaySettings,
@@ -350,7 +351,7 @@ async function run() {
     callbacks.buffer({...newBuffer,text,changedtick:end+1,mode:'i',cursorLine:lineCount-1,
       lineLayout:Array.from({length:lineCount},(_,line)=>({line,row:line,endRow:line+1}))});
     await tick();
-    assert.equal(document.querySelector('#preview-status').textContent,'markdown');
+    assert.equal(document.querySelector('#preview-status').textContent,'markdown', document.querySelector('#preview-status').title + ' at ' + JSON.stringify(text));
   }
   const complete={...newBuffer,text:newText,changedtick:newText.length+1,cursorLine:10,mode:'n',
     lineLayout:Array.from({length:11},(_,line)=>({line,row:line,endRow:line+1}))};

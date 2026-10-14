@@ -1,0 +1,119 @@
+# macOS arm64 RC4 本机验收报告
+
+日期：2026-10-14（Asia/Shanghai）。版本：`1.0.0-rc.4`，app ID：`io.vimcanvas.editor`。
+
+本报告对应当前工作区的 macOS 小范围测试候选包，不是跨平台正式版验收。后台 21/21、核心与 Mac GUI 8/8、最终发布包及真实安装包 GUI 均通过。自动化、截图检查与待人工验收项目分开记录。
+
+## 环境与仓库
+
+| 项目 | 实际值 |
+|---|---|
+| 系统 | macOS 27.0.1，build 26A434 |
+| 本机／Node／Electron／随包运行时 | arm64，未使用 Rosetta 或 Universal |
+| Node／npm | 26.7.0／11.19.0 |
+| Git／CLT | Apple Git 2.54.0；`/Library/Developer/CommandLineTools` |
+| Electron／electron-builder／esbuild | 44.7.0／26.15.3／0.28.2 |
+| Neovim／LazyVim | 0.12.6／16.0.1，32 个锁定插件源码 |
+| 辅助工具 | fd 10.5.0、rg 15.2.0、fzf 0.74.5、lazygit 0.66.0、tree-sitter 0.27.1 |
+| Git 基线 | `main`，`6a7f349e1c348af5ffe989739d9257e75294f0ae` |
+| 工作区状态（构建时） | 在基线上增加未提交适配；接手时原有未跟踪 `MACOS_HANDOFF.md` 已保留 |
+| 远端（后续提交前复核） | `https://github.com/Y-Deng/VimCanvas.git`；Private，默认分支 main，远端 main 仍为上述基线 |
+| 系统范围 | 包声明最低 macOS 13.0；只有上述本机版本完成实测 |
+
+本机构建／验收阶段未改锁文件、版本号或 Windows workflow，也未提交、推送、创建 PR、运行远端 CI、公开发布或购买证书。新增 Mac workflow 仅手动触发。Intel 的下载元数据／路径分支不代表 Intel 已验收。
+
+后续版本管理（2026-10-14）：用户已授权提交到 GitHub。本轮源码、测试、恢复／打包脚本、许可和验收文档统一纳入 `codex/macos-arm64-rc4` 分支；不修改 main、不创建标签／Release、不主动触发 CI。具体提交以该分支 Git 记录为准。`dist/`、`work/`、`vendor/`、依赖和测试 profile 保持忽略，安装包未作为 Git 对象上传。上面的构建基线与下文哈希保持原始事实，不把构建时未提交的包改写成新提交后重建的包。
+
+## 实施内容
+
+- 共享平台布局用于恢复、诊断、启动、暂存、许可证及发布测试；Mac 插件实际位于隔离 `data/nvim/lazy`，不再套用 Windows 的 `nvim-data`。
+- 官方固定资产及 SHA-256 写入 `config/runtime-downloads.cjs`；完整 Neovim runtime、工具来源回执和许可证随包保留。插件逐个核对 commit，脏内容／不符配置拒绝覆盖。
+- 默认 GUI 与 CLI 注入 release 标志，禁止隐式 Mason、Treesitter 和 Blink 下载；缺失 lazy.nvim 时明确报错，不在线 bootstrap。没有安装 LuaLS 或额外解析器。
+- Finder 早期 open-file 队列、热打开、无窗口再开、单实例文件夹转发、红色关闭／Dock 重开、退出取消、RPC／后台定时器回收均已适配。
+- Command 操作与 Neovim Control 输入分流；设置输入框使用原生文字编辑；修复行选择剪贴板多一个换行的问题。Option／dead-key 按 Mac 文本输入方式处理，但真实键盘布局仍未人工验收。
+- 修复交接清单要求的“前句紧邻 `$$`”解析缺口：仅补充 Marked 词法起点，不改源文档；完整／不完整公式、LF／CRLF、围栏代码与逐字符输入均有回归。
+- 13 个 Mach-O 文件（Neovim、7 个内置 parser、5 个工具）先 ad-hoc 签名，再生成运行时清单。应用签名排除这些已签名字节，发布测试核对最终内容。
+- 安装版数据用 Electron appData 定位；明确 `--user-data-dir=/absolute/path` 时使用临时测试目录，不迁移真实用户资料。
+
+## 实际测试证据
+
+| 测试 | 结果／证据 |
+|---|---|
+| `npm run check` | PASS，11/11：真实 Electron、Neovim、LazyVim 与四个隔离 stdpath |
+| `npm test` | PASS，21/21；`work/test-report.json`，2026-10-14T05:28:43.007Z |
+| 核心 GUI + Mac 桌面 | PASS，8/8；run ID `5f31c4e3-b5b4-43e8-acbe-33b515d68c79`，每项进入回执、完成状态与退出码均核对 |
+| 补充真实 LazyVim 协议 | PASS，`npm run test:latex-lazyvim` 与 `node scripts/image-protocol-smoke.cjs --lazyvim`，包括 Zen 与上层弹窗遮挡／恢复 |
+| 最终发布包 | PASS；`work/release-report-mac.json`，2026-10-14T05:31:51.634Z：8,347 个运行时文件、35 个当前源码文件、13 个 Mach-O、深度签名、ZIP、DMG、禁网首启及保留键位的修复 |
+| 从 DMG 复制出的真实 .app GUI | PASS；`work/packaged-gui-report-mac.json`，2026-10-14T05:37:12.040Z；临时 profile、最小 PATH、LaunchServices 冷／热打开和系统退出 |
+| 宿主 nvim 配置保护 | PASS，15 个文件内容哈希与 mtime 不变；`work/host-nvim-config.json` |
+
+GUI 八组为 performance、核心编辑、图片、LaTeX、缩放、设置、桌面恢复与 Mac 专项。Mac 专项包含原生 `sendInputEvent` 的 Cmd+S/A/C/V/Q、粘贴不重复、设置焦点、多未保存 buffer 取消退出、红色关闭后后台 PID 消失、Dock 重开与关闭状态重置。Dock 生命周期事件由自动测试触发，不冒充手工拖入 Dock。
+
+21/21 中 Windows 专属 `.cmd` 启动验证在 Mac 上明确跳过；这不是 Windows 全覆盖。完整 `lazyvim-gui-smoke` 涉及额外 LuaLS／补全资产，没有运行或偷偷补装。
+
+截图检查：真实安装包 Markdown 的中文、公式和 Mermaid，以及 LaTeX 标题和公式均已检查；LaTeX 专项截图中的本地图片已解码。缩放测试包含 Normal／Insert 的 110% 与增量 Canvas 对全量重绘的像素比较。不将 DOM 正确等同于物理外接屏验收。
+
+## 交接清单逐项结论
+
+| # | 交接要求 | 状态与边界 |
+|---|---|---|
+| 1 | 原生运行时、权限、动态库 | PASS：arm64，13 个 Mach-O，仅系统动态库；完整包与 ZIP 解压复核 |
+| 2 | 无宿主开发依赖的干净 Mac 离线首启 | 未测：已做新 profile、最小 PATH、系统 sandbox 禁网的真实后端首启，但本机仍是开发机 |
+| 3 | 隔离、宿主配置与隐式下载 | PASS（限定证据）：四个 stdpath 隔离；15 文件哈希／mtime 保护；缺资源失败关闭；禁网后端首启 |
+| 4 | Markdown／LaTeX／新文档／紧邻公式／图片 | PASS 自动化与样例截图：新未保存 buffer、原位预览、Mermaid、标题、公式和图片；不支持的 TeX 命令仍回退源码 |
+| 5 | 源码显隐、模式、撤销／粘贴、闪烁 | PASS 自动化：Normal／Insert／Visual／Select、源码行映射、DOM 保留、增量像素一致；真实 IME 见第 8 项 |
+| 6 | Explorer、Zen、分屏／弹窗 | 部分 PASS：真实 LazyVim Explorer、Snacks Zen 与遮挡逻辑通过；完整 GUI LuaLS 场景未运行 |
+| 7 | Command、Control、设置、缩放和命中 | PASS 本机自动化：原生 Command 事件、剪贴板、设置文字焦点、Retina／110% 像素和坐标；多显示器另测 |
+| 8 | 原生中文 IME、Option、外接屏 | 未测：候选窗、提交／取消、标点、物理 Option/dead-key 与混合 DPI 必须人工操作 |
+| 9 | 文件打开、Dock、文件夹、关闭重开 | 部分 PASS：真实 LaunchServices 冷／热文件打开，中文／空格路径；Dock 重开、无窗口 open-file、文件夹转发由自动化事件覆盖；手工 Finder/Dock 拖放未测 |
+| 10 | 多 buffer 退出取消、崩溃恢复、RPC 清理 | PASS：保存／取消、恢复到新 buffer、不覆盖原文档、12 次真实崩溃周期、旧 RPC 失效与正常窗口关闭 PID 退出 |
+| 11 | 覆盖升级／修复／卸载保留数据 | 部分 PASS：真实 runtime 修复与版本化升级 fixture 保留键位／设置／恢复；真实旧版到新版覆盖安装及卸载未做 |
+| 12 | DMG 安装、ZIP、跨 Mac 安全提示 | 部分 PASS：只读挂载 DMG、ditto 复制到仓库内明确可写 Applications 测试目录并启动；ZIP 解压签名／权限正确；另一台 Mac 的 Gatekeeper 提示未测 |
+| 13 | 当前源码、运行时、校验和、许可 | PASS：当前工作区而非纯 Git HEAD 构建；最终发布测试对 ASAR 源码和清单逐项比对；无缺失许可记录；ad-hoc、未公证 |
+| 14 | 受影响 Windows 后台／GUI／打包回归 | 未测：保留原 workflow，未获本轮 Windows 实机或远端 CI 结果；历史 RC4 结果不计入本轮 |
+
+## 产物与同批次哈希
+
+构建完成：2026-10-14T05:29:38.940Z。构建回执：`work/release-build-darwin-arm64.json`。运行时 ID：`bbddb496572bcf98ada6db81`。
+
+仓库绝对路径：`/Users/dengyongjie/Desktop/VimCanvas`。产物：
+
+- 应用：`dist/mac-arm64/VimCanvas.app`，约 664 MiB 磁盘占用。
+- DMG：`dist/VimCanvas-1.0.0-rc.4-mac-arm64.dmg`，233,404,128 bytes。
+- ZIP：`dist/VimCanvas-1.0.0-rc.4-mac-arm64.zip`，236,781,886 bytes。
+- 同批次校验和：`dist/SHA256SUMS-mac-arm64.txt`，仅含当前构建回执中的两个交付归档。
+
+```text
+d75d31362354c9115820e2acd06859d06762b2e80782f3fcd143b56693977dc8  VimCanvas-1.0.0-rc.4-mac-arm64.dmg
+456d5693144431d56a3a9d37444d8937cde702c5890122b829c3ceb58904ea41  VimCanvas-1.0.0-rc.4-mac-arm64.zip
+```
+
+`.app` 是目录，不冒充单文件哈希；其 `Contents/Resources/app.asar` SHA-256 为 `41bf95f024765c79657c52e9a692a896a54b3c495bd570e878d3947ad7bc2e95`，`runtime/manifest.json` SHA-256 为 `b035897cdcf63f11a97094f158092a15fe14ad15589cdc849c4a98f6a88a522d`。发布验证已逐个核对清单文件与可执行权限，并验证整个包的签名。
+
+真实安装测试位置：`work/release-test-arRFE9/Applications/VimCanvas.app`，来自最终 DMG 的只读挂载复制，不是直接启动源码 Electron。截图：`work/packaged-gui-Yxhxpy/markdown.png`、`latex.png`；源代码 GUI 截图和回执在 `work/gui-suite-runs/5f31c4e3-b5b4-43e8-acbe-33b515d68c79/`。最终检查没有这些测试应用或脚本的残留进程。
+
+安装操作见 [MACOS_GUIDE.txt](MACOS_GUIDE.txt)。未将测试包放入系统 `/Applications`，也没有改变系统默认文件关联。
+
+## 隔离和分发说明
+
+源码模式：`vendor/lazyvim/config/nvim`、`vendor/lazyvim/data/nvim`、`vendor/lazyvim/state/nvim`、`vendor/lazyvim/cache/nvim`。安装默认：Electron appData 下 `VimCanvas`，通常为 `~/Library/Application Support/VimCanvas`；配置／设置／恢复与版本化插件数据均在其中，`.app` 内只作资源种子。
+
+宿主配置哈希基线记录于 2026-10-14T04:45:21.073Z，只证明从这个记录时点至最终复验区间的 15 个文件不变，不伪称对任务开始之前所有宿主插件／缓存都做过快照。
+
+开发配置 `vendor/lazyvim/config/nvim/lazyvim.json` 在启动后产生了 LazyVim `news` 元数据差异。已比较并保留；恢复脚本会拒绝覆盖不同配置，这是保护机制。发布配置来自仓库快照，关闭首次 news 提示，避免首个按键被弹窗截获。
+
+许可证清单覆盖 152 个生产 npm 包、32 个插件、5 个工具和字体，缺失 notice 为 0；另有 Electron／Chromium、Neovim 许可证与插件完整源码。清单不是法律或安全审计。`npm ci` 当时返回 10 个漏洞（2 low、8 moderate，包含开发依赖）；没有使用 `audit fix` 静默升级锁定版本。
+
+首次分发安全性：ad-hoc 本地签名不是 Developer ID，未公证、未 stapling；没有关闭 Gatekeeper／SIP 或批量删除隔离属性。其他 Mac 可能阻止运行，按 [Apple 单应用放行说明](https://support.apple.com/en-gb/102445)处理，并记录真实提示。最低系统声明不代表 macOS 13 已实测。
+
+失败过程证据保留在 `work/`：故意缺图的测试曾被截图辅助函数错误要求解码，已改为只解码实际 src；首轮包 GUI 用 CDP 模拟 Cmd+Q 未经过原生快捷键路径，退出断言失败，已改为原生 GUI 事件测 Command-Q、实际安装包测系统 quit AppleEvent。前述失败没有记作通过。紧邻公式修复也经过逐字符未完成公式测试后才进入最终包。
+
+最终包首轮 GUI 复验曾在 `Runtime.evaluate` 等待超时（`work/packaged-gui-LoM7qT/report.json`）。测试原先可能在页面导航完成前连接，也没有强制确认清理用 PID；超时的完整根因未被证明。已改为等待真实页面 URL、兼容进程类型大小写并显式核对 PID、增加有界超时与失败退出；终止确认属于本次测试的卡住进程后，用新 profile 完整复验通过。这个失败与最终通过回执均保留，首次启动稳定性仍应在独立机器验收，不能保证其他机器首次启动耗时。
+
+排查时 UI 工具按应用名称解析到上一批测试包并短暂打开其默认应用 profile，随后用原生 Command-Q 关闭；不计作最终包验收。可能生成的 `VimCanvas` 应用数据保留，没有为清理测试而删除用户数据目录，宿主 Neovim 的 15 文件保护检查仍通过。
+
+## 重现入口与剩余验收
+
+从干净 clone 按 README 执行依赖／运行时恢复，再运行后台、核心 GUI、`package:mac`、`test:release:mac` 和 `test:packaged-gui:mac`。测试目录和旧回执保留，便于复核；没有覆盖用户文档。
+
+剩余工作需对应环境或授权：Windows 回归、另一台无开发依赖的干净 Apple Silicon Mac、macOS 13、真实 IME／Option／多屏、人工 Finder/Dock 拖放、真实覆盖升级／卸载。更广范围分发另需 Developer ID／公证。没有将这些项目标为已完成。

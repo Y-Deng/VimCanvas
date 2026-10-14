@@ -28,8 +28,7 @@ function resolveBackend(base = process.env, options = {}) {
       try { return fs.statSync(file).isFile(); } catch { return false; }
     });
     if (!command) {
-      throw new Error('项目内 Neovim 缺失。Windows 请运行 powershell -ExecutionPolicy Bypass -File scripts/install-nvim.ps1。'
-        + '\n其他平台请将运行时放入 vendor/nvim，或通过 VIMCANVAS_NVIM 显式指定可执行文件。'
+      throw new Error('项目内 Neovim 缺失。请运行 npm run setup:runtime 恢复当前平台的锁定运行时。'
         + '\n不会自动使用 PATH 中的 Neovim；使用系统程序和用户配置须显式设置 VIMCANVAS_PROFILE=user。');
     }
   }
@@ -46,7 +45,7 @@ function backendStartError(error, spec) {
   const systemMode = spec.backend === 'native' && spec.profile.name === 'user';
   const advice = systemMode
     ? '当前选择了系统 Neovim 模式，但未能找到或启动所选程序。\n日常使用请改用 START_DEMO.cmd（项目内置隔离环境）。\n若要使用系统配置，请先将 Neovim 加入 PATH，或用 VIMCANVAS_NVIM 指定完整路径。'
-    : '未能找到或启动所选 Neovim。请检查 VIMCANVAS_NVIM 或项目运行时；默认入口为 START_DEMO.cmd。';
+    : '未能找到或启动所选 Neovim。请检查 VIMCANVAS_NVIM 或项目运行时；运行 npm run check 查看诊断。';
   const result = new Error(`${advice}\n\n启动程序：${spec.command}\n原始错误：${error.message}`, { cause: error });
   result.code = error.code;
   result.canUseIsolated = systemMode;

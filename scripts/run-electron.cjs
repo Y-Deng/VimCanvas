@@ -12,9 +12,7 @@ fs.mkdirSync(cache, { recursive: true });
 fs.mkdirSync(temp, { recursive: true });
 
 const cli = path.join(root, 'node_modules', 'electron', 'cli.js');
-const packagedBinary = process.platform === 'win32'
-  ? path.join(root, 'node_modules', 'electron', 'dist', 'electron.exe')
-  : path.join(root, 'node_modules', 'electron', 'dist', 'electron');
+const packagedBinary = require('../src/runtime-platform.cjs').electronExecutable(root);
 const hasPackagedBinary = fs.existsSync(packagedBinary);
 function launchOptions(args, overrides = {}) {
 const environment = compatibleEnvironment(process.env);

@@ -1,5 +1,14 @@
 VimCanvas 1.0 release work (Windows first) - RC4 small-group testing
 
+macOS native candidate implementation (2026-10-14):
+- package:mac:dir / package:mac / test:release:mac / test:packaged-gui:mac
+- Native .app, DMG and ZIP; ad-hoc signatures, no notarization or public release.
+- Fixed asset hashes, isolated Unix data paths, Finder events and Command keys.
+- MACOS_GUIDE.txt describes installation; MACOS_VALIDATION.md records actual
+  evidence and remaining manual/clean-machine/Windows regression gates.
+- Separate macos-15 arm64 workflow is manual dispatch only; not run remotely.
+- The historical Windows evidence below does not validate these new changes.
+
 2026-10-14 update:
 [x] Reproduce and fix fresh-profile first-launch download/Press ENTER stall
 [x] 20/20 backend suites including source-only LazyVim and runtime lifecycle

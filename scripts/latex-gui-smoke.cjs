@@ -6,7 +6,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
-const output=path.resolve(process.env.VIMCANVAS_QA_OUTPUT || path.join(root,'../../work/vimcanvas-latex-gui'));
+const output=path.resolve(process.env.VIMCANVAS_QA_OUTPUT || path.join(root,'work/vimcanvas-latex-gui'));
 fs.mkdirSync(output,{recursive:true});
 fs.cpSync(path.join(root,'examples/images'),path.join(output,'images'),{recursive:true});
 const fixture=path.join(output,'preview.tex');
@@ -44,6 +44,8 @@ async function run(win){
   assert.equal(await evaluate('window.__texBuffer.text'),source);
   assert.equal(await evaluate('window.__texBuffer.modified'),false);
   assert(await evaluate(`[...document.querySelectorAll('.inline-latex-math,.inline-latex-inline,.inline-latex-heading')].every(e=>e.scrollHeight<=e.clientHeight+1 && e.scrollWidth<=e.clientWidth+1)`),'sample formulas/headings are not clipped');
+  await guiResult.settlePage(win);
+  await wait(`document.querySelector('.inline-image img')?.naturalWidth===960 && ![...document.querySelectorAll('.image-message')].some(e=>!e.hidden && getComputedStyle(e).display!=='none' && e.textContent.includes('正在加载'))`,'image ready in the captured frame');
   fs.writeFileSync(path.join(output,'preview.png'),(await win.webContents.capturePage()).toPNG());
   const rect=await evaluate(`(()=>{const e=document.querySelector('.inline-latex-math');window.__retainedFormula=e;const r=e.getBoundingClientRect();return {x:r.x+40,y:r.y+40};})()`);
   // DOM rectangles use page CSS pixels; native injected events use content

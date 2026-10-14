@@ -11,14 +11,19 @@ fs.mkdirSync(output, { recursive: true });
 // repeating the longer LazyVim suite before diagnostics are available.
 const all = ['performance-gui', 'gui-smoke', 'image-gui-smoke', 'latex-gui-smoke', 'ui-zoom-gui-smoke', 'settings-gui-smoke', 'desktop-gui-smoke', 'lazyvim-gui-smoke'];
 const scripts = process.argv.length > 2 ? process.argv.slice(2) : all;
-if (scripts.some(name => !all.includes(name))) throw new Error('Unknown GUI suite');
+if (scripts.some(name => ![...all, 'macos-gui-smoke'].includes(name))) throw new Error('Unknown GUI suite');
 const runId = randomUUID();
 const started = new Date().toISOString();
 const receipts = path.join(output, 'gui-suite-runs', runId);
 const results = [];
-const save = () => fs.writeFileSync(path.join(output, 'gui-suite-report.json'), JSON.stringify({
-  version: require('../package.json').version, runId, started, timestamp: new Date().toISOString(),
-  expected: scripts.length, passed: results.length === scripts.length && results.every(r => r.passed), results }, null, 2));
+const save = () => {
+  const report = JSON.stringify({
+  version: require('../package.json').version, platform: process.platform, arch: process.arch, runId, started, timestamp: new Date().toISOString(),
+  expected: scripts.length, passed: results.length === scripts.length && results.every(r => r.passed), results }, null, 2);
+  fs.mkdirSync(receipts, { recursive: true });
+  fs.writeFileSync(path.join(output, 'gui-suite-report.json'), report);
+  fs.writeFileSync(path.join(receipts, 'suite-report.json'), report);
+};
 save();
 for (const script of scripts) {
   console.log('Running ' + script);

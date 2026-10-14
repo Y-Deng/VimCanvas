@@ -2,6 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
+const layout = require('../src/runtime-platform.cjs').runtimeLayout();
 const lock = require('../package-lock.json');
 const sections = ['VimCanvas third-party notices\nGenerated from package-lock.json and bundled runtime.\n'
   + 'VimCanvas original code has no public open-source license granted at this time.\n'
@@ -26,7 +27,7 @@ function includeToolNotices(directory) {
 }
 includeToolNotices(path.join(root, 'vendor/tools'));
 includeToolNotices(path.join(root, 'config/licenses'));
-const pluginRoot = path.join(root, 'work/release-runtime/vendor/lazyvim/data/nvim-data/lazy');
+const pluginRoot = path.join(root, 'work/release-runtime', layout.plugins);
 if (fs.existsSync(pluginRoot)) {
   for (const name of fs.readdirSync(pluginRoot)) {
     sections.push('\nNeovim plugin: ' + name);
@@ -36,7 +37,7 @@ if (fs.existsSync(pluginRoot)) {
     }
   }
 }
-sections.push('\nElectron/Chromium: See LICENSE and LICENSES.chromium.html beside VimCanvas.exe.\nNeovim: See resources/runtime/vendor/nvim/nvim-win64/share/nvim/runtime/doc/uganda.txt and bundled licenses.\nNerd Font: See renderer/fonts/LICENSE-NerdFonts.txt inside app.asar.\n'
+sections.push(`\nElectron/Chromium: See LICENSE and LICENSES.chromium.html ${layout.platform === 'darwin' ? 'in VimCanvas.app/Contents/Resources' : 'beside VimCanvas.exe'}.\nNeovim: See runtime/${layout.nvimRoot}/share/nvim/runtime/doc/uganda.txt and bundled licenses.\nNerd Font: See renderer/fonts/LICENSE-NerdFonts.txt inside app.asar.\n`
   + 'Build-only electron-builder/esbuild are not the editing backend. The full dependency lock is supplied in the source repository.');
 fs.writeFileSync(path.join(root, 'THIRD_PARTY_NOTICES.txt'), sections.join('\n\n'));
 console.log('Generated THIRD_PARTY_NOTICES.txt');

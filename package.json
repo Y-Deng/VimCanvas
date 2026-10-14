@@ -10,6 +10,13 @@
     "node": ">=22.12.0"
   },
   "scripts": {
+    "setup:runtime": "node scripts/install-runtime.cjs",
+    "build:mac-icon": "swift -module-cache-path work/swift-cache scripts/mac-icon.swift && iconutil -c icns work/VimCanvas.iconset -o work/VimCanvas.icns",
+    "package:mac:dir": "npm run build && npm run build:mac-icon && npm run prepare:runtime && node scripts/build-release.cjs --mac --dir",
+    "package:mac": "npm run build && npm run build:mac-icon && npm run prepare:runtime && node scripts/build-release.cjs --mac && node scripts/release-checksums.cjs",
+    "test:release:mac": "node scripts/release-smoke.cjs --mac",
+    "test:packaged-gui:mac": "node scripts/packaged-gui-smoke.cjs",
+    "test:mac-desktop": "npm run build && node scripts/test-gui-all.cjs macos-gui-smoke",
     "build:renderer": "esbuild src/renderer.js --bundle --outfile=renderer/bundle.js --format=iife --platform=browser --target=chrome130 --loader:.woff=dataurl --loader:.woff2=dataurl --loader:.ttf=dataurl --loader:.svg=dataurl",
     "build": "npm run build:renderer",
     "test": "node scripts/test-all.cjs",

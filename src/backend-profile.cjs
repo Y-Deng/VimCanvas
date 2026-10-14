@@ -22,7 +22,7 @@ function backendProfile(base = process.env, backend = 'native', options = {}) {
   const initFile = path.join(configRoot, 'nvim', 'init.lua');
   if (name === 'lazyvim' && !fs.existsSync(initFile)) {
     throw new Error('项目隔离的 LazyVim 配置缺失：' + initFile
-      + '\n请运行 node scripts/restore-lazyvim-config.cjs 恢复配置，再运行 npm run lazyvim -- --headless "+Lazy! restore" +qa 安装插件。'
+      + '\n请运行 node scripts/restore-lazyvim-config.cjs 恢复配置，再运行 node scripts/bootstrap-pinned-plugins.cjs 恢复锁定插件源码。'
       + '\n不会自动加载宿主机配置；已有配置目录不完整时，恢复脚本会保留它并报告差异。');
   }
   const env = { ...base };

@@ -1,6 +1,9 @@
 VimCanvas 1.0.0-rc.4 - Windows x64 小范围测试
 2026-10-13
 
+2026-10-14 macOS 入口：macOS 用户请阅读 MACOS_GUIDE.txt；本机候选包验收
+见 MACOS_VALIDATION.md。以下内容保留为 Windows RC4 测试说明。
+
 这是未签名的发布候选版，供受邀用户测试。当前支持目标为 Windows 11 x64；
 Windows 10、ARM64、macOS 和 WSL 不是本轮已验收平台。
 小范围测试不要求购买签名证书或部署自动更新。正式版 v1.0.0 暂未发布。

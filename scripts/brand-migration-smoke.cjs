@@ -29,3 +29,9 @@ assert.equal(fs.readFileSync(path.join(destination, 'recovery', 'copy.json'), 'u
 assert(!fs.existsSync(path.join(destination, 'profiles')), 'bundled runtime is reseeded instead of duplicated');
 assert(fs.existsSync(path.join(legacy, 'desktop.json')), 'legacy data remains available for rollback');
 console.log('PASS legacy settings, config and recovery migrate without overwrite; runtime and source remain untouched');
+const isolated = path.join(appData, 'explicit-profile');
+let actual;
+const configured = require('../src/brand-migration.cjs').configureUserData({ isPackaged: true,
+  commandLine: { getSwitchValue: () => isolated }, setPath: (_key, value) => { actual = value; } });
+assert.equal(actual, isolated); assert.equal(configured.migrated, false);
+assert.deepEqual(fs.readdirSync(isolated), [], 'explicit profiles do not migrate real user data');
