@@ -25,6 +25,7 @@ for (const script of scripts) {
   const receiptPath = path.join(receipts, script + '.json');
   const launch = launchOptions([path.join(root, 'scripts', script + '.cjs')], {
     VIMCANVAS_TEST_MODE: '1', VIMCANVAS_GUI_RESULT: receiptPath, VIMCANVAS_GUI_RUN_ID: runId, VIMCANVAS_GUI_SCRIPT: script,
+    VIMCANVAS_QA_OUTPUT: path.join(receipts, script + '-output'),
   });
   const run = spawnSync(launch.command, launch.args,
     { ...launch.options, stdio: 'pipe', encoding: 'utf8', timeout: 180000, windowsHide: true });
@@ -37,6 +38,11 @@ for (const script of scripts) {
     receiptPath, stdout: run.stdout, stderr: run.stderr });
   save();
   console.log(`${passed ? 'PASS' : 'FAIL'} ${script}`);
-  if (!passed) { process.exitCode = 1; break; }
+  if (!passed) {
+    console.error(JSON.stringify(results.at(-1), null, 2));
+    const diagnostic = path.join(receipts, script + '-output', 'failure-state.json');
+    if (fs.existsSync(diagnostic)) console.error(fs.readFileSync(diagnostic, 'utf8'));
+    process.exitCode = 1; break;
+  }
 }
 console.log('Report: ' + path.join(output, 'gui-suite-report.json'));
