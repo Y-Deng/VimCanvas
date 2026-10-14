@@ -1,4 +1,82 @@
-# macOS arm64 RC4 本机验收报告
+# macOS arm64 RC5 本机验收报告
+
+日期：2026-10-14（Asia/Shanghai）。版本：`1.0.0-rc.5`；本机 macOS 27.0.1
+（26A434）／arm64，Node 26.7.0、npm 11.19.0。仍是 ad-hoc 签名、未公证的
+Apple Silicon 小范围候选包，不是稳定版或全平台验收。
+
+## RC5 源码与构建身份
+
+- 在 `codex/macos-arm64-rc5` 保留 macOS RC4 提交 `2dfcf9a`，合并最新
+  `main` 的 `9e95b8a3d06a49a6df282f81487596fe22535239`。
+- 包含 `2c81dbd` 的补全／浮窗局部遮挡修复、`3b3ab64` 的缩放 Canvas
+  分配等待，以及上游 RC5 交付文档；未重新实现或撤回这些修复。
+- 新增核心真实 GUI 回归：调用 Neovim 内置补全，核对未遮挡 DOM 持续挂载、
+  遮挡区域让出、关闭菜单恢复原节点、源码不变且没有额外解析／DOM 创建。
+  不要求额外 LuaLS 或原生补全组件。
+- 构建源码提交：`554fce26ea006fdb3856c89251f23c07655918e8`，构建时工作区干净。
+  后续只补充 Markdown 验收记录，不改变已校验的应用字节。
+- 构建完成于 `2026-10-14T10:32:20.035Z`，回执为
+  `work/release-build-darwin-arm64.json`。依赖、32 个插件和运行时未升级；
+  runtime ID 仍是 `bbddb496572bcf98ada6db81`。
+
+## RC5 实际验证
+
+| 项目 | 结果与证据 |
+|---|---|
+| 原生诊断 | PASS 11/11，真实隔离 LazyVim 首启、版本和架构 |
+| 后台回归 | PASS 21/21；`work/test-report.json`，`2026-10-14T10:29:02.729Z` |
+| 核心 GUI + Mac 生命周期 | PASS 8/8；run ID `7836dd88-74f7-45b8-b997-1541258db507`，逐项进入回执、完成及退出码均通过 |
+| 补全修复实机 GUI | PASS；上述 GUI 的 `gui-smoke-output/02a-completion-local-occlusion.png` 已检查，补全菜单与其他公式／Mermaid 同时显示 |
+| LazyVim 额外协议 | PASS；`npm run test:latex-lazyvim`、`node scripts/image-protocol-smoke.cjs --lazyvim`，验证 Zen 与浮窗局部遮挡 |
+| 最终包完整性 | PASS；8,347 个运行时文件哈希／权限、35 个当前应用源文件、13 个 arm64 Mach-O、深度签名、许可证、ZIP／DMG 一致性；安装后再次核对全部 8,347 个运行时文件 |
+| 禁网首启／修复 | PASS；系统 sandbox 禁网、最小 PATH、新 profile 的真实内置后端启动和保留用户键位的修复 |
+| DMG 真实复制应用 GUI | PASS；`work/packaged-gui-dmg-report-rc5.json`，截图在 `work/packaged-gui-O6P61v/` |
+| `/Applications` 升级后 GUI | PASS；`work/packaged-gui-report-mac.json`，`2026-10-14T10:36:34.895Z`，截图在 `work/packaged-gui-CQ5kvL/` |
+| 用户资料保护 | PASS；应用退出后更新，24 个配置／设置／恢复／welcome 文件内容及修改时间保持不变；本地回执 `work/installed-rc5-mac.json` |
+| 宿主 Neovim 配置 | PASS；15 个文件内容及 mtime 与原基线一致，`work/host-nvim-config.json` |
+| 单一安装版本 | PASS；系统应用查询只返回 `/Applications/VimCanvas.app`，内部版本与 ASAR 哈希均为本批 RC5 |
+
+两次真实包 GUI 均由 LaunchServices 冷／热打开中文及空格路径测试文件，检查
+Markdown／LaTeX 渲染、隔离路径并正常退出。使用临时 `--user-data-dir`，
+没有打开或修改真实用户文档；Command-Q 由独立 Mac GUI 套件验证。
+本轮列出的测试首次执行均通过，没有将未执行项记为通过。
+
+## RC5 产物与安装结果
+
+- 当前应用：`/Applications/VimCanvas.app`。安装完成于 `2026-10-14T10:36:14Z`。
+- DMG：`dist/VimCanvas-1.0.0-rc.5-mac-arm64.dmg`，233,410,876 bytes。
+- ZIP：`dist/VimCanvas-1.0.0-rc.5-mac-arm64.zip`，236,783,678 bytes。
+- 同批次校验和：`dist/SHA256SUMS-mac-arm64.txt`。
+
+```text
+adf1e3e5439025ae4281cb35c1bd34b237b6560d47ba76e0ede4f8ed9ed38c33  VimCanvas-1.0.0-rc.5-mac-arm64.dmg
+95e5f22a8468e02b479a1bdf27db4a5165993522a33d60084beafec6df7be905  VimCanvas-1.0.0-rc.5-mac-arm64.zip
+```
+
+应用 ASAR SHA-256：`5e11e9a990f9e766f234e4b8940144675ea06798aad8f9a61362b2a8974f6509`。
+运行时 manifest SHA-256：`b035897cdcf63f11a97094f158092a15fe14ad15589cdc849c4a98f6a88a522d`。
+
+确认旧应用退出后，将已验包的 staging `.app` 移入 `/Applications`；旧 RC4
+应用与 `work/release-test-VoYbfR/` 内的两份 RC5 测试应用已注销并移入废纸篓，
+可恢复，未清空废纸篓。`dist/mac-arm64/VimCanvas.app` 因安装而不再留副本，
+避免系统搜索重复图标。DMG/ZIP、测试报告及截图仍保留；正常重建会再次生成
+staging 应用，后续验包应同样清理 `.app` 副本，不删除用户数据或测试证据。
+
+RC4 原有 DMG/ZIP 未覆盖；其汇总回执和校验和另存
+`backups/RC4-macos-validation/`。以下 RC4 章节是历史事实，其中旧 `.app`
+测试位置已清理，不能据此宣称现在仍存在这些安装副本。
+
+## RC5 边界与未测项目
+
+未运行完整 LuaLS／LazyVim GUI 场景，未下载新插件、解析器或语言服务器。
+未测 Intel、Rosetta、Universal、macOS 13、另一台无开发依赖的干净 Mac、
+原生 IME／Option、外接屏、手工 Finder/Dock 拖放及长时间编辑。当前机器的
+自动化覆盖升级不等于另一台机器的 Gatekeeper、人工拖拽安装／卸载全流程验收。
+没有 Developer ID／公证、全局关闭安全机制、创建稳定标签或公开 Release。
+上游 Windows RC5 CI 证据保留在 `RELEASE_RC5.txt`；本次合并后代码未在
+Windows 实机或远端 CI 重跑，不能用上游 CI 冒充合并后跨平台通过。
+
+# macOS arm64 RC4 本机验收报告（历史）
 
 日期：2026-10-14（Asia/Shanghai）。版本：`1.0.0-rc.4`，app ID：`io.vimcanvas.editor`。
 
