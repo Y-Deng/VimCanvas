@@ -1,0 +1,78 @@
+VimCanvas 1.0.0-rc.4 - Windows x64 小范围测试
+2026-10-13
+
+这是未签名的发布候选版，供受邀用户测试。当前支持目标为 Windows 11 x64；
+Windows 10、ARM64、macOS 和 WSL 不是本轮已验收平台。
+小范围测试不要求购买签名证书或部署自动更新。正式版 v1.0.0 暂未发布。
+
+拿到文件后
+1. 从项目负责人获得 ZIP 或 EXE 和同一批次的 SHA256SUMS.txt。
+2. PowerShell: Get-FileHash "完整文件路径" -Algorithm SHA256
+   与 SHA256SUMS.txt 中对应文件的哈希逐字核对。
+3. ZIP 完整解压到有写入权限的目录，双击 VimCanvas.exe。
+   不要只复制 EXE，不要在压缩包内直接运行。
+4. EXE 是当前用户安装器，可选安装目录。它目前未签名，Windows 可能提示
+   未知发布者；先核对来源和哈希，不要关闭系统防护。
+5. 测试机器无需安装 Node.js、Neovim、LazyVim 或 TeX。
+   默认内置环境禁止启动时自动下载插件、解析器和语言服务器。
+   仅带锁定 Neovim 自带的语法解析器，不复制开发机缓存。其他语言的
+   Treesitter 解析器需要用户主动安装；Markdown/LaTeX Web 预览不依赖它们。
+
+数据位置
+- 配置、恢复、日志：%APPDATA%\VimCanvas
+- LazyVim 配置：%APPDATA%\VimCanvas\config\nvim
+- “工具 -> 打开恢复与日志目录”和“打开配置目录”可直接定位。
+- 原来的 LazyWeb 数据保留；首次迁移只复制新目录里不存在的用户数据。
+- 备份请在关闭程序后复制整个 %APPDATA%\VimCanvas。
+- 卸载配置为保留用户数据；实际安装/升级/卸载需要下面的干净机器验收。
+
+建议用另一台 Windows 11 x64 或全新虚拟机做首次测试
+测试前备份重要资料，只用测试文档。先断开网络再首次运行，以验证离线体验。
+不要在包含重要编辑内容的会话中强制结束程序。
+
+人工验收（未实际操作的项目保留“未测”，不可默认通过）
+[ ] 非管理员安装；安装目录含空格/中文时可启动。
+[ ] 无 Node/Neovim/LazyVim 的机器离线首次启动，显示真实 LazyVim。
+[ ] 打开 .md/.tex 和文件夹；新建、保存、另存为；路径含空格/中文。
+[ ] hjkl 移动；光标所在公式/图片块显示源码，移出恢复，其他块不闪烁。
+[ ] Insert/Normal/Visual、撤销、粘贴、Explorer、Space u z 禅模式。
+[ ] 中文输入法连续输入、选候选、取消、标点、切换模式；候选框位置正确。
+[ ] Ctrl 加/减/0 和字体设置；100%/125%/150%/200% 系统缩放。
+[ ] 多屏不同 DPI 之间移动；光标、点击定位、公式和图片对齐。
+    单显示器机器可以标记此项“不适用”，不等于多显示器已通过。
+[ ] 再次运行 VimCanvas.exe 并传入文件，文件在现有窗口打开。
+[ ] 文件拖放、剪贴板复制粘贴、重命名、移入真实回收站。
+[ ] 外部编辑器修改同一测试文件时，确认提醒/重新载入不丢失本地未保存修改。
+[ ] 多个未保存测试文件，结束测试 Neovim 进程，再重连/启动并恢复。
+    恢复应生成未保存缓冲区，不自动覆盖原始文件。
+[ ] 修改自定义键位和缩放，覆盖安装下一版，验证设置/恢复内容保留。
+[ ] 工具 -> 修复内置运行时：能恢复启动，键位和恢复记录仍在。
+[ ] 卸载后 %APPDATA%\VimCanvas 仍在；重新安装后设置可用。
+[ ] 连续编辑至少 2 小时，记录崩溃、异常增长的内存或卡顿。
+
+反馈时附上
+- 版本、Windows 版本、系统缩放、输入法名称、安装/ZIP、联网/离线；
+- 最短复现步骤、预期行为、实际行为；
+- 帮助 -> 复制诊断报告；必要时 diagnostic.log 和截图。
+诊断含本机路径，发送前自行检查；不要默认发送私人文档或恢复副本。
+
+开发者自动化
+npm test                       后台与真实 Neovim；不等于像素/IME验收
+RUN_DESKTOP_TESTS.cmd           普通 Windows 桌面，等待全部测试自行完成
+npm run package:zip            构建便携 ZIP、校验和、发布运行时验证
+BUILD_INSTALLER.cmd            普通 Windows 会话构建 NSIS + ZIP 并校验
+npm run test:release            文件一致性、最小 PATH 首启、修复和 ZIP 校验
+npm run audit:distribution      第三方组件/许可证证据清单
+
+第三方组件
+THIRD_PARTY_NOTICES.txt 保存许可证正文；DISTRIBUTION_INVENTORY.json 保存版本、
+源码位置和许可文件哈希。bufferline.nvim、nvim-lint 等插件有各自的 GPL 条款，
+完整 Lua 源码和许可随 resources/runtime/vendor/lazyvim/data/nvim-data/lazy 提供。
+elkjs 使用 EPL-2.0，上游对应源码见 https://github.com/kieler/elkjs/tree/0.9.3。
+VimCanvas 原创代码的 UNLICENSED 标记不会取代第三方组件的许可证。
+小范围测试也应保留完整目录、许可证和源码，不要仅抽取 EXE 转发。
+
+已知范围
+LaTeX 为原位预览 Beta，不是完整 PDF 编译器；复杂分屏/插件遮挡可回退源码。
+语言服务器按需安装，核心编辑与预览无需安装它们。没有自动更新。
+在实际人工验收和远端 CI 通过前，不将此包标记为稳定 v1.0.0。

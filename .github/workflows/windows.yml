@@ -24,6 +24,7 @@ jobs:
       - shell: pwsh
         run: ./scripts/install-tools.ps1
       - run: npm test
+      - run: npm run audit:distribution
       - run: npm run package:win
       - run: npm run test:release
       - uses: actions/upload-artifact@v4
@@ -35,5 +36,9 @@ jobs:
             dist/*.zip
             dist/SHA256SUMS.txt
             work/test-report.json
+            work/release-report.json
+            work/startup-*/report.txt
+            work/startup-*/failure.json
+            DISTRIBUTION_INVENTORY.json
       # GUI/Chinese IME/mixed DPI acceptance needs a logged-in desktop.
       # No automatic GitHub release or stable tag is published by this workflow.

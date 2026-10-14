@@ -5,6 +5,7 @@ node_modules/
 renderer/bundle.js
 renderer/bundle.css
 dist/
+DISTRIBUTION_INVENTORY.json
 *.log
 .env
 .env.*

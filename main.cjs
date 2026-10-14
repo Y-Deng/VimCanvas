@@ -143,7 +143,9 @@ function resolveLaunchSpec(base = process.env) {
   return {
     ...spec,
     args: [...spec.prefixArgs, '--embed', ...swapArgs, ...spec.profile.args,
-      '--cmd', 'let g:vimcanvas = 1', ...(app.isPackaged ? ['--cmd', 'let g:vimcanvas_release = 1'] : []),
+      // The isolated profile must not auto-download tools/parsers on first
+      // launch, including development and explicit fallback from system mode.
+      '--cmd', 'let g:vimcanvas = 1', ...(spec.profile.name === 'lazyvim' ? ['--cmd', 'let g:vimcanvas_release = 1'] : []),
       ...extraArgs, spec.backend === 'wsl' ? windowsPathToWsl(startFile) : startFile],
     startFile,
   };

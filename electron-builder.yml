@@ -20,6 +20,8 @@ files:
   - RELEASE_VALIDATION.txt
   - MIGRATION_VIMCANVAS.txt
   - THIRD_PARTY_NOTICES.txt
+  - TESTING_GUIDE.txt
+  - DISTRIBUTION_INVENTORY.json
 afterPack: ./scripts/after-pack.cjs
 win:
   target:

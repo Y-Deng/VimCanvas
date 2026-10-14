@@ -32,8 +32,13 @@ copy('config/lazyvim', 'vendor/lazyvim/config/nvim');
 copy('examples', 'examples');
 copy('vendor/tools', 'vendor/tools');
 copy('config/licenses', 'vendor/tools/licenses');
-// Compiled parsers are platform-specific, shipped alongside their plugin sources.
-if (fs.existsSync(path.join(root, 'vendor/lazyvim/data/nvim-data/site'))) copy('vendor/lazyvim/data/nvim-data/site', 'vendor/lazyvim/data/nvim-data/site');
+// Do not distribute the developer's optional site cache. Treesitter query
+// junctions may point to an old absolute project path, and downloaded parsers
+// are not pinned by lazy-lock.json. A clean CI machine has no such cache.
+// Neovim's pinned release already provides C/Lua/Markdown/query/Vim parsers;
+// the pinned Treesitter plugin provides its query sources. Extra language
+// parsers are an explicit user choice, never a hidden first-run download.
+sourceManifest.parserPolicy = 'neovim-bundled-only; no developer site cache';
 // LSP downloads remain optional. Core editing and preview never require Mason.
 function walk(directory, relative = '') {
   for (const entry of fs.readdirSync(directory, { withFileTypes: true }).sort((a,b) => a.name.localeCompare(b.name))) {
@@ -50,4 +55,5 @@ const destination = path.join(work, 'release-runtime');
 if (fs.existsSync(destination)) fs.renameSync(destination, destination + '-previous-' + Date.now());
 fs.renameSync(stage, destination);
 require('./third-party-notices.cjs');
+require('./license-inventory.cjs');
 console.log(`Staged offline runtime ${sourceManifest.id}: ${sourceManifest.files.length} files; ${Object.keys(locked).length} pinned plugins`);

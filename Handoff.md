@@ -1,5 +1,21 @@
 # VimCanvas 项目交接（Handoff）
 
+## 最新接手信息：2026-10-13 RC4
+
+用户选择先做 Windows 小范围测试，不要求签名/自动更新。版本已推进到 `1.0.0-rc.4`，仍须区分小范围测试与稳定版发行。
+
+- 默认内置 LazyVim（开发启动也包括在内）统一设置 `g:vimcanvas_release=1`，禁用首次启动自动下载，修复全新配置上 Treesitter 日志导致 `Press ENTER` 卡住的问题；显式系统 `user` 模式保持用户配置语义。
+- `npm test` 本轮 20/20；增加 `scripts/runtime-lifecycle-smoke.cjs` 和无解析器/Mason缓存的首次启动测试。
+- `npm run package:zip` 构建 ZIP、哈希并执行发布验证。`work/release-report.json` 记录当前产物结果；不要复用历史版本哈希。
+- `npm run audit:distribution` 生成 `DISTRIBUTION_INVENTORY.json`（构建产物，不提交），覆盖 152 npm 包、32 插件、5 工具及字体。补齐 npm 未带的 node-client 许可证，出处是 5.5.0 对应 gitHead。
+- `TESTING_GUIDE.txt` 随包分发，包含测试步骤、数据位置、反馈格式和真实人工验收表。
+- RC4 桌面 GUI 已在用户普通 Windows 会话通过 8/8：`e05b4642-c4d3-45cd-ae77-84ea96732917`，`2026-10-13T12:14:29.907Z`，见 `work/gui-suite-report.json`。RC3 历史报告保留在 `work/gui-suite-rc3-confirmed.json`。
+- 打包不再复制开发机 `site` 缓存（含改名前绝对路径 junction 和未锁定解析器）；保留锁定 Neovim 自带解析器与插件源码，额外语言解析器由用户明确选择安装，与干净 CI 一致。
+- 本轮仍需要 GitHub CI、安装器/干净机器结果。代理环境不能执行 Electron/NSIS；GUI 8/8 不代表真实安装/IME/多屏验收通过。
+- 远端先前的 CI `38341931331` 在旧代码上 18/19 失败；RC4 已本地复现并修复，远端是否通过应读取最新 Actions。
+
+下面是 RC3 交接基线；其版本、Git ahead 状态、包哈希与验证时间只用于历史参考。接手前必须重新核对 `git status` 和最新报告。
+
 更新时间：2026-10-13  
 当前版本：`1.0.0-rc.3`  
 当前状态：Windows x64 发布候选版；核心功能和自动化回归已通过，但尚未达到稳定版 `v1.0.0` 的发行标准。

@@ -12,7 +12,7 @@ const { resolveBackend } = require('../src/backend-launch.cjs');
 const root = path.resolve(__dirname, '..');
 fs.mkdirSync(path.join(root, 'work'), { recursive: true });
 const scratch = fs.mkdtempSync(path.join(root, 'work/desktop-test-'));
-const log = message => { fs.appendFileSync(path.join(scratch, 'report.txt'), message + '\n'); console.log(message); };
+const log = message => { fs.appendFileSync(path.join(scratch, 'report.txt'), message + '\n'); process.stdout.write(message + '\n'); };
 const original = path.join(scratch, '中文 file [one].md');
 fs.writeFileSync(original, '# Original\n\n$E=mc^2$\n');
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));

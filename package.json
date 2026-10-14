@@ -1,6 +1,6 @@
 {
   "name": "vimcanvas",
-  "version": "1.0.0-rc.3",
+  "version": "1.0.0-rc.4",
   "private": true,
   "author": "VimCanvas contributors",
   "license": "UNLICENSED",
@@ -16,6 +16,8 @@
     "test:desktop": "node scripts/desktop-smoke.cjs",
     "test:gui-all": "npm run build && node scripts/test-gui-all.cjs",
     "test:release": "node scripts/release-smoke.cjs",
+    "audit:distribution": "node scripts/license-inventory.cjs",
+    "package:zip": "npm run build && npm run prepare:runtime && node scripts/build-release.cjs --zip && node scripts/release-checksums.cjs && npm run test:release",
     "prepare:runtime": "node scripts/stage-runtime.cjs",
     "package:win": "npm run build && npm run prepare:runtime && node scripts/build-release.cjs && node scripts/release-checksums.cjs",
     "package:dir": "npm run build && npm run prepare:runtime && node scripts/build-release.cjs --dir",

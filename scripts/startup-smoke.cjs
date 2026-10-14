@@ -15,7 +15,20 @@ const scratch = path.join(root, 'work');
 fs.mkdirSync(scratch, { recursive: true });
 const fixture = fs.mkdtempSync(path.join(scratch, 'startup-'));
 const report = path.join(fixture, 'report.txt');
-const log = text => { fs.appendFileSync(report, text + '\n'); console.log(text); };
+const fresh = !process.argv.includes('--existing-profile');
+const profileOptions = fresh ? { profileHome: path.join(fixture, 'fresh-runtime'),
+  userConfig: path.join(fixture, 'fresh-config/nvim') } : {};
+if (fresh) {
+  fs.cpSync(path.join(root, 'config/lazyvim'), profileOptions.userConfig, { recursive: true });
+  const plugins = path.join(root, 'vendor/lazyvim/data/nvim-data/lazy');
+  fs.cpSync(plugins, path.join(profileOptions.profileHome, 'lazyvim/data/nvim-data/lazy'), {
+    recursive: true, filter: file => !path.relative(plugins, file).split(path.sep)
+      .some(part => ['.git', 'target', 'node_modules'].includes(part)),
+  });
+}
+// Decoded Neovim handles can initialize the client's global logger. Keep test
+// evidence on stdout even if that dependency replaces console.log/error.
+const log = text => { fs.appendFileSync(report, text + '\n'); process.stdout.write(text + '\n'); };
 let complete = false;
 process.on('exit', code => {
   if (!complete && code === 0) { fs.appendFileSync(report, 'FAIL test did not complete\n'); process.exitCode = 1; }
@@ -60,7 +73,9 @@ async function exerciseRecovery(accept) {
     VIMCANVAS_NVIM: path.join(fixture, 'missing-nvim.exe'), VIMCANVAS_NVIM_ARGS_JSON: '',
     VIMCANVAS_START_FILE: path.join(root, 'examples/welcome.md') };
   const context = vm.createContext({
-    require: name => name === 'electron' ? api : name === 'node:child_process'
+    require: name => name === './src/backend-launch.cjs' && fresh ? {
+      ...realRequire(name), resolveBackend: env => realRequire(name).resolveBackend(env, profileOptions),
+    } : name === 'electron' ? api : name === 'node:child_process'
       ? { spawn: (command, args, options) => {
         commands.push(command);
         // The Electron shell is simulated; Neovim still uses its real UI RPC.
@@ -85,8 +100,11 @@ async function exerciseRecovery(accept) {
       assert(commands[1].includes(path.join('vendor', 'nvim')));
       const client = context.module.exports.getNvimForTest();
       assert.equal(await client.request('nvim_exec_lua', ['return LazyVim ~= nil', []]), true);
+      assert.equal(await client.request('nvim_exec_lua', ['return vim.g.vimcanvas_release', []]), 1);
+      assert.equal(await client.request('nvim_exec_lua', ['return require("lazy.core.config").options.install.missing', []]), false);
+      assert.equal(await client.request('nvim_exec_lua', ['return #require("lazy.core.plugin").values(require("lazy.core.config").plugins["nvim-treesitter"], "opts", false).ensure_installed', []]), 0);
       const config = await client.request('nvim_exec_lua', ["return vim.fn.stdpath('config')", []]);
-      assert.equal(path.normalize(config), path.join(root, 'vendor/lazyvim/config/nvim'));
+      assert.equal(path.normalize(config), profileOptions.userConfig || path.join(root, 'vendor/lazyvim/config/nvim'));
       assert.equal(win.zoomFactor, 1, 'production window initializes whole-page zoom');
       const before = await client.request('nvim_buf_get_changedtick', [0]);
       for (const mode of ['n', 'i']) {
@@ -123,13 +141,21 @@ async function exerciseRecovery(accept) {
       log('PASS real LazyVim snippet Select/Normal mode synchronization and completed UI flush');
       // Finally shuts down through the main-process before-quit path, stopping
       // snapshot timers before closing the pipe (no artificial :qa! race).
-      log('PASS production startup: missing system Neovim -> explicit recovery -> real isolated LazyVim');
+      log('PASS production startup: missing system Neovim -> explicit recovery -> fresh offline LazyVim (no parser/Mason/native fuzzy cache)');
     } else {
       await wait(100);
       assert.equal(commands.length, 1, 'cancel silently started another backend');
       assert(!statuses.some(s => s.level === 'ready'));
       log('PASS production startup: cancel leaves the backend stopped');
     }
+  } catch (error) {
+    fs.writeFileSync(path.join(fixture, 'failure.json'), JSON.stringify({
+      error: error.stack, accept, statuses, dialogs, commands, redraws: redraws.slice(-12),
+    }, null, 2));
+    log('Startup diagnostics: ' + JSON.stringify({ statuses, dialogs, commands,
+      screen: redraws.slice(-12).flatMap(frame => frame.events.filter(e => e[0] === 'grid_line')
+        .flatMap(e => e.slice(1).map(line => line[3].map(cell => cell[0]).join('')))) }));
+    throw error;
   } finally {
     clearTimeout(watchdog);
     win?.emit('closed');

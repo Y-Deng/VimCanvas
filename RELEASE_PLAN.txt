@@ -1,4 +1,19 @@
-VimCanvas 1.0 release work (Windows first)
+VimCanvas 1.0 release work (Windows first) - RC4 small-group testing
+
+2026-10-13 update:
+[x] Reproduce and fix fresh-profile first-launch download/Press ENTER stall
+[x] 20/20 backend suites including source-only LazyVim and runtime lifecycle
+[x] Retained license evidence inventory and missing node-client license
+[x] Test-user guide and ZIP-only build/verification entrypoint
+[x] Stronger package version/ZIP/checksum/repair checks (execute per build)
+[x] RC4 8/8 desktop receipts from normal Windows session (2026-10-13)
+[x] Exclude unpinned developer parser cache and stale absolute query junctions
+[ ] Passing remote Windows CI and NSIS build
+[ ] Clean-machine/manual acceptance per TESTING_GUIDE.txt
+Signing and automatic updates are deferred for this private small-group trial.
+Do not turn RC4 into stable v1.0.0 just by renaming the version.
+
+Historical implementation baseline follows.
 
 Baseline: 78d2db7; backup: ../lazyweb-before-v1-20261012.bundle.
 Scope: real isolated LazyVim, stable Markdown, LaTeX Beta, safe source fallback.

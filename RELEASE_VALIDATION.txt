@@ -1,4 +1,38 @@
-VimCanvas 1.0.0-rc.3 validation - 2026-10-12
+VimCanvas 1.0.0-rc.4 validation - 2026-10-13
+
+RC4 small-group testing update:
+- The user selected small-group testing. Unsigned ZIP/NSIS and manual updates
+  are intentional; signing and automatic updates do not gate this trial.
+- All 20 backend suites passed locally on 2026-10-13. A fresh LazyVim profile
+  without parser/Mason/native fuzzy cache now participates in startup tests.
+- Reproduced the previous CI failure: first-run Treesitter downloads flooded
+  the native grid and entered a Press ENTER prompt before startup completed.
+  All GUI-owned isolated LazyVim launches now select the offline configuration;
+  explicit user profiles are not forced into this configuration.
+- Added synthetic runtime upgrade/repair tests preserving keymaps, zoom,
+  modified welcome text, recovery records and old runtime/repair backups.
+- The distribution inventory covers 152 npm packages, 32 plugins, 5 tools and
+  the bundled font. All have retained license evidence. Recovered the license
+  omitted by neovim 5.5.0's npm tarball from its exact published gitHead.
+  This evidence inventory does not change any third-party license obligations.
+- RC4 package results are recorded in work/release-report.json after building.
+  The release check includes a minimal PATH, real runtime repair, application
+  and ZIP equality, version checks and artifact SHA-256 validation.
+- RC4 desktop regression passed 8/8 in the user's normal Windows session:
+  e05b4642-c4d3-45cd-ae77-84ea96732917, 2026-10-13T12:14:29.907Z.
+  Every test entered and produced a passing receipt. The restricted agent
+  process still exits before Electron's entrypoint; this is a separate result.
+- Packaging excludes the developer's unpinned site/parser cache and stale
+  absolute query junctions. Neovim's pinned bundled parsers remain available;
+  extra language parsers are optional user-installed tools, not first-run work.
+- Remote CI run 38341931331 failed 18/19 on the previous commit. A new run of
+  the RC4 fix is required; do not infer remote success from local results.
+- Both old and newer NSIS compilers fail to execute in this restricted host.
+  The build entrypoint and CI can produce an installer on normal Windows.
+- TESTING_GUIDE.txt is shipped for actual clean-machine, IME, DPI, installer,
+  file-operation and longer editing acceptance. Those checks remain unverified.
+
+The following RC3 evidence is a historical baseline, not RC4 desktop acceptance.
 
 Status: Windows x64 release candidate, NOT stable v1.0.
 
