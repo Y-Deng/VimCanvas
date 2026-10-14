@@ -9,7 +9,10 @@
 不修改用户论文，不安装 TeX/LSP/新编辑器插件。原路径限制、隔离配置、
 禁网与禁脚本策略保持；第三方字体/CMap 许可随包。仍不是完整 REVTeX 或
 BibTeX 编译器，引用显示键名，未支持结构保留源码。独立分支为
-codex/latex-preview-rc6；具体构建/安装/验证事实见 MACOS_VALIDATION.md。
+codex/latex-preview-rc6；构建提交 68f82ef 已通过后台 21/21、GUI 9/9、
+最终包及 DMG/安装后 GUI，已更新 /Applications，系统仅保留一个注册版本。
+31 个用户配置/显示设置/恢复文件内容与 mtime 未变；具体构建/安装/验证
+事实见 MACOS_VALIDATION.md。
 下面 RC5/RC4 内容为历史批次，不把旧哈希和测试记录当作 RC6 验收。
 
 ## RC5 整合（2026-10-14）

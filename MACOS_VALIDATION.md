@@ -1,8 +1,49 @@
 # macOS arm64 RC6 论文预览修复验收
 
 日期：2026-10-14。版本 `1.0.0-rc.6`，独立分支 `codex/latex-preview-rc6`，
-基于 RC5 `0b71af2`。本机仍为 macOS 27.0.1 / arm64。构建与安装验收正在
-执行，最终包身份、哈希和安装回执将在通过后补记；以下不提前宣称已安装。
+基于 RC5 `0b71af2`。本机仍为 macOS 27.0.1 / arm64。最终 DMG/ZIP、
+DMG 复制应用和 `/Applications` 安装后 GUI 均通过，现只保留一个已安装 RC6。
+
+## 最终包与安装
+
+- 构建源码提交 `68f82ef4d7a0e8dac43433c5679e0f5fb0474566`，工作区干净；
+  构建完成 `2026-10-14T12:45:19.362Z`。后续提交只补充 Markdown 验收记录。
+- 最终包验证 PASS：8,347 个运行时文件哈希/权限、37 个当前应用源文件
+  （包含 PDF worker）、13 个 arm64 Mach-O、深度签名、ZIP/DMG 一致性、
+  最小 PATH/系统禁网首启、运行时修复和用户键位保留。
+  回执 `work/release-report-mac.json`，完成 `2026-10-14T12:46:03.832Z`。
+- DMG 实际复制应用 GUI PASS：冷/热打开中文及空格路径、Markdown/LaTeX、
+  20px 长段落、离线 PDF worker/字体/图形解码、不执行 PDF 脚本、系统退出。
+  回执 `work/packaged-gui-dmg-report-rc6.json`，截图 `work/packaged-gui-1SfbSS/`。
+- 更新 `/Applications/VimCanvas.app` 于 `2026-10-14T12:47:48Z`，用户确认
+  保存退出后执行；31 个 config/recovery/desktop/welcome/Local Storage/
+  Preferences 文件的内容及 mtime 保持不变，包含真实字体/预览设置。
+  回执 `work/installed-rc6-mac.json`。安装后再次核验全部 8,347 个运行时文件。
+- 已安装路径 GUI 复验 PASS：上述长段落/PDF/冷热打开/退出场景再次通过，
+  使用临时 user-data-dir，不修改日常用户配置；回执
+  `work/packaged-gui-report-mac.json`，截图 `work/packaged-gui-XasomN/`。
+- 旧 RC5 以及 `work/release-test-sqeeIB/` 的 DMG/ZIP 两份测试 `.app` 已
+  注销并移入废纸篓，可恢复；staging `.app` 已移入 Applications，不留重复。
+  系统 LaunchServices 查询只有 `/Applications/VimCanvas.app`。隔离沙箱内
+  查询曾返回空列表，系统上下文复核返回唯一正确路径，不将空列表当作通过。
+- 许可证清单含 PDF.js、Adobe CMap、Foxit/Liberation 字体；检查 ASAR 确认
+  没有 pdfjs-dist 的可选 Node/native Canvas 模块。
+
+产物（ad-hoc 签名，未公证，Apple Silicon）：
+
+```text
+e789f4a0d546e63a6a45a919e4fa584a3d55b4defe6dbff59062cd729795b8f5  VimCanvas-1.0.0-rc.6-mac-arm64.dmg
+44abce4ec963b2202a3dc713393fcd2effb246dfbfd864e89edf65395235576c  VimCanvas-1.0.0-rc.6-mac-arm64.zip
+```
+
+DMG 235,645,478 bytes；ZIP 239,022,615 bytes，均在 `dist/`；当前校验和文件
+`dist/SHA256SUMS-mac-arm64.txt`。应用 ASAR SHA-256：
+`4a3eae4522acd37b3e92a33af944bfbea7420a3be6b747350b2ff1f02a37f17f`。
+运行时 ID `bbddb496572bcf98ada6db81` 未变，manifest SHA-256：
+`b035897cdcf63f11a97094f158092a15fe14ad15589cdc849c4a98f6a88a522d`。
+RC5 后台/发布/安装回执及旧校验和另存 `backups/RC5-macos-validation/`，
+RC5/RC4 DMG/ZIP 和原 GUI run 目录保留。包和私人论文副本不加入 Git，
+不创建 Release 或覆盖 main；只推送独立修复分支。
 
 ## 修复与开发验证
 
