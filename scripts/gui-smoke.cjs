@@ -123,6 +123,9 @@ async function run(win) {
   await go(17);
   await waitFor(`document.querySelector('.inline-mermaid svg text')?.textContent.length > 0`, 'Mermaid re-renders after leaving');
   await go(44);
+  // The CI zoom may fit line 44 without scrolling. Exercise an actual native
+  // scroll command instead of assuming a particular screen height.
+  await type('zt');
   await waitFor(`window.__qaBuffer.viewport.topLine > 0`, 'scroll updates actual viewport');
   await waitFor(`![...document.querySelectorAll('.inline-block')].some(e => parseFloat(e.style.top) < 0)`, 'scroll overlays stay inside viewport');
   await screenshot('05-scrolled-table-source');
