@@ -48,7 +48,7 @@ jobs:
             work/gui-suite-report.json
             work/gui-suite-runs/**/*.json
             work/gui-suite-runs/**/report.txt
-            work/gui-suite-runs/**/failure.png
+            work/gui-suite-runs/**/*.png
             work/startup-*/report.txt
             work/startup-*/failure.json
             DISTRIBUTION_INVENTORY.json

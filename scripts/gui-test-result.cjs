@@ -13,7 +13,7 @@ write();
 function fail(error) {
   result.passed = false; result.error = error?.stack || String(error);
   result.failed = new Date().toISOString(); write();
-  console.error(result.error);
+  process.stderr.write(result.error + '\n');
   // Test-only fail-fast reporting: even a fatal error after pass() invalidates
   // the receipt. Do not show a blocking native JavaScript error dialog.
   require('electron').app.exit(1);

@@ -40,6 +40,8 @@ for (const script of scripts) {
   console.log(`${passed ? 'PASS' : 'FAIL'} ${script}`);
   if (!passed) {
     console.error(JSON.stringify(results.at(-1), null, 2));
+    const report = path.join(receipts, script + '-output', 'report.txt');
+    if (fs.existsSync(report)) console.error(fs.readFileSync(report, 'utf8'));
     const diagnostic = path.join(receipts, script + '-output', 'failure-state.json');
     if (fs.existsSync(diagnostic)) console.error(fs.readFileSync(diagnostic, 'utf8'));
     process.exitCode = 1; break;

@@ -6,7 +6,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
-const output=path.resolve(root,'../../work/vimcanvas-latex-gui');
+const output=path.resolve(process.env.VIMCANVAS_QA_OUTPUT || path.join(root,'../../work/vimcanvas-latex-gui'));
 fs.mkdirSync(output,{recursive:true});
 fs.cpSync(path.join(root,'examples/images'),path.join(output,'images'),{recursive:true});
 const fixture=path.join(output,'preview.tex');
@@ -33,6 +33,9 @@ async function run(win){
   };
   const input=keys=>evaluate(`window.vimcanvas.input(${JSON.stringify(keys)})`);
   await evaluate(`window.__texBuffer={}; window.__texErrors=[]; window.addEventListener('error',e=>window.__texErrors.push(e.message));window.vimcanvas.onBuffer(()=>window.__texBuffer=window.__vimcanvasTest.buffer());window.vimcanvas.refreshBuffer();`);
+  // Hosted Windows has a small desktop. Fit the fixture (including the image's
+  // virtual rows) before assertions that deliberately inspect all its blocks.
+  if(process.env.CI) win.webContents.setZoomFactor(0.65);
   await wait(`document.querySelectorAll('.inline-latex-math .katex').length===1 && document.querySelectorAll('.inline-latex-inline .katex').length===1`,'inline and display math in Chromium');
   await wait(`document.querySelector('.inline-image img')?.naturalWidth===960`,'includegraphics uses real decoded SVG');
   await wait(`document.querySelector('.inline-latex-heading h2')?.textContent==='一级标题' && document.querySelector('.inline-latex-heading h3')?.textContent==='二级标题'`,'section/subsection headings in Chromium');

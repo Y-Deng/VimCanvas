@@ -12,6 +12,8 @@ const receipt = path.join(output, 'receipt.json');
 const source = path.join(__dirname, 'gui-test-result.cjs');
 const realRequire = createRequire(source);
 const processStub = new EventEmitter();
+let stderr = '';
+processStub.stderr = { write: text => { stderr += text; } };
 processStub.env = { VIMCANVAS_GUI_RESULT: receipt, VIMCANVAS_GUI_RUN_ID: 'test', VIMCANVAS_GUI_SCRIPT: 'test' };
 const exits = [], dialog = {};
 const context = { module: { exports: {} }, process: processStub, console: { error() {} },
@@ -31,5 +33,6 @@ dialog.showMessageBox(null, { message: 'unexpected recovery prompt' });
 const failed = JSON.parse(fs.readFileSync(receipt, 'utf8'));
 assert.equal(failed.passed, false); assert.match(failed.error, /unexpected recovery prompt/);
 assert.deepEqual(exits, [1]);
+assert.match(stderr, /unexpected recovery prompt/, 'failure reaches stderr even if a library replaces console');
 helper.pass(); assert.equal(JSON.parse(fs.readFileSync(receipt, 'utf8')).passed, false);
 console.log('PASS fresh per-run profiles preserve old recovery; unexpected dialogs invalidate receipts and exit without interaction');

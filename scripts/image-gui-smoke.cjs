@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
-const output = path.resolve(root, '../../work/vimcanvas-images-gui');
+const output = path.resolve(process.env.VIMCANVAS_QA_OUTPUT || path.join(root, '../../work/vimcanvas-images-gui'));
 fs.mkdirSync(output, {recursive:true});
 fs.cpSync(path.join(root,'examples/images'), path.join(output,'images'), {recursive:true});
 // A real PNG in addition to SVG: tiny deterministic raster fixture, not AI art.

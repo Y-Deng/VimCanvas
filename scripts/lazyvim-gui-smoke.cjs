@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
-const output = path.resolve(root, '../../work/lazyvim-qa');
+const output = path.resolve(process.env.VIMCANVAS_QA_OUTPUT || path.join(root, '../../work/lazyvim-qa'));
 fs.mkdirSync(output, { recursive: true });
 fs.cpSync(path.join(root, 'examples/images'), path.join(output, 'images'), { recursive: true });
 const fixture = path.join(output, 'qa-welcome.md');
