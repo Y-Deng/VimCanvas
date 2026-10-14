@@ -17,6 +17,9 @@ jobs:
           node-version: '24.19.0'
           cache: npm
       - run: npm ci
+      # A clean npm install may only provide Electron's JS package. Explicitly
+      # fetch its pinned, checksum-verified desktop runtime before GUI/build.
+      - run: node node_modules/electron/install.js
       - shell: pwsh
         run: ./scripts/install-nvim.ps1
       - run: node scripts/restore-lazyvim-config.cjs
@@ -24,6 +27,11 @@ jobs:
       - shell: pwsh
         run: ./scripts/install-tools.ps1
       - run: npm test
+      - name: Core Electron regression (7 suites, no external LSP)
+        timeout-minutes: 12
+        run: |
+          npm run build
+          node scripts/test-gui-all.cjs performance-gui gui-smoke image-gui-smoke latex-gui-smoke ui-zoom-gui-smoke settings-gui-smoke desktop-gui-smoke
       - run: npm run audit:distribution
       - run: npm run package:win
       - run: npm run test:release
@@ -37,8 +45,11 @@ jobs:
             dist/SHA256SUMS.txt
             work/test-report.json
             work/release-report.json
+            work/gui-suite-report.json
+            work/gui-suite-runs/**/*.json
             work/startup-*/report.txt
             work/startup-*/failure.json
             DISTRIBUTION_INVENTORY.json
-      # GUI/Chinese IME/mixed DPI acceptance needs a logged-in desktop.
+      # Full LazyVim/LuaLS, Chinese IME and mixed-DPI acceptance stays separate.
+      # Core Electron tests above do not claim native IME or physical-screen QA.
       # No automatic GitHub release or stable tag is published by this workflow.
