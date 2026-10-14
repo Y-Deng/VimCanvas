@@ -1,12 +1,14 @@
-# VimCanvas 1.0.0-rc.4
+# VimCanvas 1.0.0-rc.5
 
-当前为 Windows x64 私密小范围测试版，不是稳定 `v1.0.0`。最新交付包、校验值和验证范围见 [RELEASE_RC4.txt](RELEASE_RC4.txt)，测试用户操作见 [TESTING_GUIDE.txt](TESTING_GUIDE.txt)。核心 Electron 回归已接入 GitHub Windows CI，无需每次手动运行桌面脚本；原生输入法、多屏 DPI 和真实安装体验仍需实机确认。
+当前为 Windows x64 私密小范围测试版，不是稳定 `v1.0.0`。最新交付包、校验值和验证范围见 [RELEASE_RC5.txt](RELEASE_RC5.txt)，测试用户操作见 [TESTING_GUIDE.txt](TESTING_GUIDE.txt)。核心 Electron 回归已接入 GitHub Windows CI，无需每次手动运行桌面脚本；原生输入法、多屏 DPI 和真实安装体验仍需实机确认。
 
 本轮面向 Windows 11 x64 小范围测试，分发说明见 `TESTING_GUIDE.txt`。无需购买签名证书或配置自动更新，暂保留 RC 标签。默认内置环境（包括开发启动和系统模式失败后的显式回退）统一禁止首次启动时自动下载解析器/工具，修复干净机器启动卡在“按 Enter 继续”的问题。
 
 新增无缓存首次启动、升级/修复数据保留回归；便携包使用 `npm run package:zip` 构建并验证。第三方组件证据清单由 `npm run audit:distribution` 生成，随包保留。
 
 当前为 Windows x64 发布候选版。正式 v1.0 标签须等待桌面 GUI、真实中文输入法、多 DPI 和干净机器验收，不能将后台测试视为已完成这些检查。
+
+RC5 修复补全菜单与插件浮窗出现时整篇文档退回源码的问题。渲染开启后，光标所在块继续显示源码；下拉菜单只局部让出实际重叠的原生网格区域，其他 Markdown、公式、图片和 Mermaid 块保持渲染。
 
 本次完成工程级重命名：npm 包、应用 ID、IPC/RPC 命名空间、浏览器 API、Neovim Lua 标识、环境变量、字体和测试产物都使用 VimCanvas。首次启动安装包会从旧数据目录复制用户配置、显示设置和恢复副本，新数据优先且旧目录保留；详见 `MIGRATION_VIMCANVAS.txt`。
 

@@ -28,7 +28,20 @@ else
   -- Standalone protocol clients may request snapshots before layout setup.
   inlineAllowed = #vim.api.nvim_tabpage_list_wins(0) == 1
     and vim.api.nvim_win_get_config(window).relative == ''
-    and vim.fn.pumvisible() == 0
+end
+-- Plugin floats and Insert completion are drawn into Neovim's composed grid.
+-- Keep every unaffected rich block and expose only the native cells below
+-- these rectangles. Without the shared layout module, report the built-in PUM.
+local occlusions = _G.vimcanvas_images and inlineAllowed
+  and _G.vimcanvas_images.occlusions(window) or {}
+if not _G.vimcanvas_images and vim.fn.pumvisible() ~= 0 then
+  local popup = vim.fn.pum_getpos()
+  if type(popup) == 'table' and type(popup.row) == 'number' and type(popup.col) == 'number'
+      and type(popup.width) == 'number' and type(popup.height) == 'number'
+      and popup.width > 0 and popup.height > 0 then
+    occlusions[#occlusions + 1] = { kind = 'popupmenu', row = popup.row, column = popup.col,
+      width = popup.width, height = popup.height }
+  end
 end
 local layout = {}
 local lnum = top
@@ -62,8 +75,9 @@ return {
   filePath = vim.api.nvim_buf_get_name(buffer),
   filetype = vim.bo[buffer].filetype,
   modified = vim.bo[buffer].modified,
-  -- One active editing surface; never draw over overlapping plugin popups.
+  -- One active editing surface; overlapping native popups are local occlusions.
   inlineAllowed = inlineAllowed,
+  occlusions = occlusions,
   lineLayout = layout,
   imageRows = imageRows,
   previewRows = imageRows,

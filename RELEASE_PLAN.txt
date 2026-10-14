@@ -1,6 +1,8 @@
-VimCanvas 1.0 release work (Windows first) - RC4 small-group testing
+VimCanvas 1.0 release work (Windows first) - RC5 small-group testing
 
 2026-10-14 update:
+[x] Keep unaffected rich blocks rendered while completion/plugin popups are open
+[x] RC5 backend regression 20/20, including real LazyVim popup occlusion protocol
 [x] Reproduce and fix fresh-profile first-launch download/Press ENTER stall
 [x] 20/20 backend suites including source-only LazyVim and runtime lifecycle
 [x] Retained license evidence inventory and missing node-client license
@@ -15,7 +17,7 @@ VimCanvas 1.0 release work (Windows first) - RC4 small-group testing
     (run 38498853869); exact artifacts/checksums in RELEASE_RC4.txt
 [ ] Clean-machine/manual acceptance per TESTING_GUIDE.txt
 Signing and automatic updates are deferred for this private small-group trial.
-Do not turn RC4 into stable v1.0.0 just by renaming the version.
+Do not turn RC5 into stable v1.0.0 just by renaming the version.
 
 Historical implementation baseline follows.
 

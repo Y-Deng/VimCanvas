@@ -65,11 +65,29 @@ async function run(win) {
     const cell=Math.floor(document.querySelector('#nvim-canvas').getBoundingClientRect().width/cols);
     return blocks.length>0 && blocks.every(e=>Math.abs(parseFloat(e.style.left)-b.viewport.leftColumn*cell)<1 && Math.abs(parseFloat(e.style.width)-b.viewport.width*cell)<1);
   })()`;
+  const locallyUnobscured = `(() => {
+    const b=window.__qaBuffer, blocks=[...document.querySelectorAll('.inline-block')], occ=b?.occlusions||[];
+    const cols=+document.querySelector('#grid-status').textContent.split('×')[0].trim();
+    const cellWidth=Math.floor(document.querySelector('#nvim-canvas').getBoundingClientRect().width/cols);
+    const cellHeight=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--editor-line-height'))||19;
+    const intersects=(e,r)=>{const left=parseFloat(e.style.left)/cellWidth, right=left+parseFloat(e.style.width)/cellWidth;
+      const top=parseFloat(e.style.top)/cellHeight, bottom=top+parseFloat(e.style.height)/cellHeight;
+      return left<r.column+r.width&&r.column<right&&top<r.row+r.height&&r.row<bottom;};
+    return b?.inlineAllowed===true && occ.length>0 && blocks.length>0
+      && blocks.every(e=>occ.every(r=>!intersects(e,r)));
+  })()`;
   await dom(aligned, 'Zen overlays align with centered editor text area');
+  press('i'); await mode('INSERT');
+  await lua(`return vim.fn.complete(vim.fn.col('.'), {'alpha_item','beta_item','gamma_item'})`);
+  await wait(() => lua(`return vim.fn.pumvisible()==1`), 'Insert completion menu opens over rendered document');
+  await dom(locallyUnobscured, 'completion keeps every unaffected rich block rendered');
+  await shot('08a-zen-completion-local-occlusion');
+  press('Escape'); await mode('NORMAL');
+  await dom(`!!document.querySelector('.katex')`, 'closing completion restores locally obscured preview');
   await shot('08-zen-rendered');
   // Snacks may show its "Enabled Zen Mode" notification AFTER the initial
-  // rich frame. The safe fallback removes overlays during that popup. Wait
-  // for the clickable target instead of dereferencing a transient null node.
+  // rich frame. The popup exposes only the rich blocks it overlaps. Wait for
+  // the clickable target instead of dereferencing a locally obscured node.
   let formulaPoint;
   await wait(async () => {
     formulaPoint = await evaluate(`(() => {
@@ -92,7 +110,7 @@ async function run(win) {
   await dom(`!!document.querySelector('.inline-paragraph .katex')`, 'Zen restores formula after leaving source');
   press(' ');
   await wait(() => lua(`for _,w in ipairs(vim.api.nvim_list_wins()) do if vim.bo[vim.api.nvim_win_get_buf(w)].filetype=='wk' then return true end end return false`), 'which-key opens above Zen');
-  await dom(`!document.querySelector('.inline-block')`, 'Zen overlays do not obscure higher plugin popups');
+  await dom(locallyUnobscured, 'Zen keeps unaffected previews around higher plugin popups');
   await shot('10-zen-which-key'); press('Escape');
   await dom(`!!document.querySelector('.katex')`, 'closing Zen popup restores rendering');
   const fullSize=win.getSize(); win.setSize(980,800);
@@ -115,11 +133,11 @@ async function run(win) {
   await dom(`!!document.querySelector('.inline-paragraph .katex')`, 'leaving formula restores rich rendering');
   press(' ');
   await wait(() => lua(`for _,w in ipairs(vim.api.nvim_list_wins()) do if vim.bo[vim.api.nvim_win_get_buf(w)].filetype=='wk' then return true end end return false`), 'Space opens which-key');
-  await dom(`!document.querySelector('.inline-block')`, 'which-key is not covered by Web overlays');
+  await dom(locallyUnobscured, 'which-key locally exposes its native cells while other previews remain');
   await shot('02-which-key'); press('Escape'); await delay(150);
   await type(' ff');
   await wait(() => lua(`return #Snacks.picker.get() > 0`), 'Space f f opens file picker');
-  await dom(`!document.querySelector('.inline-block')`, 'file picker remains unobscured');
+  await dom(`!document.querySelector('.inline-block')`, 'focused file picker uses the unobscured native grid');
   await type('completion');
   await wait(() => lua(`local p=Snacks.picker.get()[1];return p and p:current() and tostring(p:current().file):find('completion.lua',1,true)~=nil`), 'file picker filters real files');
   await shot('03-file-picker'); press('Enter');
@@ -143,7 +161,7 @@ async function run(win) {
   await delay(500);
   await type(':echo 42'); await mode('COMMAND');
   await wait(() => lua(`return #vim.api.nvim_list_wins()>1`), 'Noice floating command line opens');
-  await dom(`!document.querySelector('.inline-block')`, 'Noice is not covered by Web overlays');
+  await dom(`!window.__qaBuffer.inlineAllowed || ${locallyUnobscured}`, 'Noice command line remains unobscured');
   await shot('05-noice-command'); press('Escape'); await mode('NORMAL');
   await type(' e');
   await wait(() => lua(`local p=Snacks.picker.get()[1];return p~=nil and p.opts.source=='explorer'`), 'Space e opens Explorer');

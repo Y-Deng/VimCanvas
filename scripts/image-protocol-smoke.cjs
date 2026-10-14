@@ -103,11 +103,13 @@ async function run() {
       assert(zenImage && zenImage.endRow-zenImage.row > zen.imageRows['2']);
       const popup = await lua("local b=vim.api.nvim_create_buf(false,true); return vim.api.nvim_open_win(b,false,{relative='editor',row=1,col=1,width=12,height=2,zindex=200})");
       const popupId = popup.id ?? popup;
-      assert.equal(Object.keys((await snapshot()).imageRows).length,0);
+      const obscured = await snapshot();
+      assert(obscured.imageRows['2'] > 0);
+      assert(obscured.occlusions.some(rect => rect.kind === 'floating-window'));
       await client.request('nvim_win_close',[popupId,true]);
       assert((await snapshot()).imageRows['2'] > 0);
       await lua('Snacks.zen()');
-      log('PASS real Snacks Zen image padding and higher-popup suppression/restoration');
+      log('PASS real Snacks Zen image padding and local higher-popup occlusion/restoration');
     }
   } catch (error) {
     fail(error);

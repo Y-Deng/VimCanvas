@@ -1,4 +1,4 @@
-VimCanvas 1.0.0-rc.4 - Windows x64 小范围测试
+VimCanvas 1.0.0-rc.5 - Windows x64 小范围测试
 2026-10-13
 
 这是未签名的发布候选版，供受邀用户测试。当前支持目标为 Windows 11 x64；
