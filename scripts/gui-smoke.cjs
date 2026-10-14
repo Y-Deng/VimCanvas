@@ -202,6 +202,7 @@ app.on('browser-window-created', (_event, win) => {
     run(win).catch(async error => {
       testFailed = true;
       log('FAIL ' + (error.stack || error));
+      process.stderr.write(String(error.stack || error) + '\n');
       try { log('STATE ' + JSON.stringify(await win.webContents.executeJavaScript(`({buffer:window.__qaBuffer, modeChanges:window.__qaModes, mode:document.querySelector('#mode-status').textContent, focus:document.activeElement.id})`))); } catch {}
       try { fs.writeFileSync(path.join(output, 'failure.png'), (await win.webContents.capturePage()).toPNG()); } catch {}
       completed = true;
