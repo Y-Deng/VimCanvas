@@ -34,9 +34,6 @@ dialog.showMessageBox = async (_win, options) => {
 };
 
 async function run(win) {
-  // Keep the complete initial fixture onscreen on the hosted 1024x768 desktop.
-  // Reset before the explicit narrow-window, fixed-cell-size assertions below.
-  if (process.env.CI) win.webContents.setZoomFactor(0.65);
   const evaluate = code => win.webContents.executeJavaScript(code);
   const waitFor = async (expression, label) => {
     const deadline = Date.now() + 6000;
@@ -59,6 +56,9 @@ async function run(win) {
   };
   const screenshot = async name => fs.writeFileSync(path.join(output, name + '.png'), (await win.webContents.capturePage()).toPNG());
   await evaluate(`window.__qaModes=[];window.__qaEvents=[];window.__qaErrors=[];window.addEventListener('error',e=>window.__qaErrors.push(e.message)); window.vimcanvas.onRedraw(b => { window.__qaEvents.push(b); const events=b.events||b; window.__qaModes.push(...(typeof events[0]==='string' ? [events] : events).filter(e=>e[0]==='mode_change')); }); window.vimcanvas.onBuffer(() => { window.__qaBuffer = window.__vimcanvasTest.buffer(); }); window.vimcanvas.refreshBuffer();`);
+  // Apply after the awaited page setup, not before did-finish-load handlers
+  // restore the production zoom. Reset for the later fixed-cell-size test.
+  if (process.env.CI) win.webContents.setZoomFactor(0.65);
   await waitFor(`window.__qaBuffer?.text && document.querySelector('#mode-status').textContent === 'NORMAL'`, 'initial real backend + NORMAL');
   await waitFor(`document.querySelector('.inline-mermaid svg text')?.textContent.length > 0`, 'Mermaid visible text labels');
   await evaluate(`document.querySelector('#nvim-canvas').focus()`);

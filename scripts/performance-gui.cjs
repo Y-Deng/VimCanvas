@@ -21,10 +21,6 @@ let targetLine = null;
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function run(win) {
-  // Hosted Windows has a 1024x768 desktop; its native window is clamped.
-  // This fixture needs both L17 and L29-36 onscreen for retention assertions.
-  // Use test-only page zoom, not a relaxed assertion or production setting.
-  if (process.env.CI) win.webContents.setZoomFactor(0.65);
   const evaluate = code => win.webContents.executeJavaScript(code);
   const wait = async (code, timeout = 15000) => {
     const deadline = Date.now() + timeout;
@@ -54,6 +50,10 @@ async function run(win) {
     }).observe(document.querySelector('#inline-preview'), { childList: true });
     window.vimcanvas.refreshBuffer();
   `);
+  // Wait until did-finish-load's production zoom initialization has completed.
+  // Hosted Windows clamps windows to 1024x768: fit L17 and L29-36 together
+  // for the unchanged retention assertions, without changing app defaults.
+  if (process.env.CI) win.webContents.setZoomFactor(0.65);
   await wait(`window.__perfBuffer?.text && document.querySelector('.inline-mermaid svg text')`);
   const nvim = require('../main.cjs').getNvimForTest();
   const sourceIsExposed = line => `![...document.querySelectorAll('.inline-block')].some(e => +e.dataset.startLine <= ${line} && +e.dataset.endLine >= ${line})`;
