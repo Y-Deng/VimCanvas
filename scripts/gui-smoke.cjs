@@ -104,6 +104,36 @@ async function run(win) {
   log('PASS partial Canvas painting matches a full repaint pixel-for-pixel');
   press('i');
   await waitFor(`document.querySelector('#mode-status').textContent === 'INSERT' && document.activeElement.id === 'ime-input'`, 'Insert mode has editable IME focus');
+  // Exercise the RC5 popup fix in the core suite without installing an LSP
+  // or a native completion plugin. Neovim owns the real completion menu.
+  const nvim = require('../main.cjs').getNvimForTest();
+  await nvim.request('nvim_command', ['set completeopt=menu,menuone,noselect']);
+  await waitFor(`!window.__vimcanvasTest.presentation().framePending && !window.__vimcanvasTest.presentation().inlinePending`, 'Insert preview frame settled');
+  await evaluate(`
+    const cw=window.__vimcanvasTest.presentation().cellWidth;
+    const ch=window.__vimcanvasTest.displaySettings().editorLineHeight;
+    window.__completionBlocks=[...document.querySelectorAll('.inline-block')].map(node=>({node,
+      left:parseFloat(node.style.left)/cw, right:(parseFloat(node.style.left)+parseFloat(node.style.width))/cw,
+      top:parseFloat(node.style.top)/ch, bottom:(parseFloat(node.style.top)+parseFloat(node.style.height))/ch}));
+    window.__vimcanvasTest.resetMetrics();
+  `);
+  await nvim.request('nvim_exec_lua', ["return vim.fn.complete(vim.fn.col('.'), {'alpha_item','beta_item','gamma_item'})", []]);
+  await waitFor(`(() => {
+    const b=window.__qaBuffer, occ=b?.occlusions||[];
+    if (!b?.inlineAllowed || !occ.some(r=>r.kind==='popupmenu')) return false;
+    const hit=e=>occ.some(r=>e.left<r.column+r.width && r.column<e.right && e.top<r.row+r.height && r.row<e.bottom);
+    const kept=window.__completionBlocks.filter(e=>!hit(e));
+    return kept.length>0 && window.__completionBlocks.every(e=>e.node.isConnected===!hit(e));
+  })()`, 'real completion keeps unaffected DOM nodes and exposes occluded native cells');
+  assert.equal(await nvim.request('nvim_eval', ['pumvisible()']), 1);
+  assert.equal(await evaluate('window.__qaBuffer.text'), original);
+  await guiResult.settlePage(win);
+  await screenshot('02a-completion-local-occlusion');
+  await nvim.request('nvim_input', ['<C-e>']);
+  await waitFor(`window.__qaBuffer.occlusions.length===0 && window.__completionBlocks.every(e=>e.node.isConnected)`, 'closing completion restores the same rich DOM nodes');
+  assert.equal((await evaluate('window.__vimcanvasTest.metrics()')).parses, 0);
+  assert.equal((await evaluate('window.__vimcanvasTest.metrics()')).domCreates, 0);
+  log('PASS real completion preserves source text, unaffected DOM and parse cache');
   await type('xy');
   await waitFor(`window.__qaBuffer.text.includes('xy')`, 'typed text reaches real buffer');
   press('Enter', false);

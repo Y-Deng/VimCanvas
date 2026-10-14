@@ -1,0 +1,49 @@
+VimCanvas 1.0.0-rc.5 — 私密小范围测试交付
+2026-10-14
+
+范围
+未签名 Windows x64 发布候选版，不是稳定版 v1.0.0。
+本版本修复补全下拉菜单和插件浮窗导致整篇 Markdown/LaTeX 预览退出的问题。
+
+行为
+- 光标所在富内容块继续显示可编辑源码。
+- 补全菜单或浮窗只遮挡与其屏幕矩形相交的 Web 预览块。
+- 其他公式、图片、Mermaid、标题和段落继续保持渲染。
+- 菜单关闭后，被局部遮挡的节点恢复，不重新解析整篇文档。
+
+验证
+- npm test：20/20 后台测试通过。
+- 真实 LazyVim Markdown 补全协议、图片/LaTeX 禅模式协议通过。
+- Renderer 状态测试确认未重叠 DOM 节点保留，关闭菜单时不重新解析或创建。
+- 受限代理环境中的完整 Electron+LazyVim GUI 在测试入口前退出，未记为桌面通过。
+
+构建及本机更新结果
+- 便携包：dist/VimCanvas-1.0.0-rc.5-win-x64.zip
+- 大小：269344288 bytes
+- SHA256：5632782b5e98ae1da3414d612fcadda5fcc0fac918884a310d0c1abedbbef19b
+- 发布验证：8403 个运行时文件哈希、31 个应用源文件、离线首启、运行时
+  修复及用户配置保留全部通过。
+- 本机程序已原位更新到
+  C:\Users\DengYongjie\AppData\Local\Programs\VimCanvas\VimCanvas.exe。
+- 已安装 app.asar 内版本为 1.0.0-rc.5，主程序、app.asar 和运行时清单
+  与本次构建一致；已安装运行时 8403/8403 文件通过哈希检查。
+- 原 RC4 卸载程序、开始菜单快捷方式和 %APPDATA%\VimCanvas 用户数据均保留。
+- 本次使用已验证的 win-unpacked 内容原位更新。当前系统无法运行本地 NSIS
+  编译器（系统 DLL 重定位错误），因此没有把本次本机部署称为 RC5 安装器验收；
+  RC5 NSIS 仍应由 Windows CI 生成和验证。
+- 更新前的 app.asar 与运行时清单保存在
+  backups/installed-before-rc5-20261014；完整 RC4 包仍按 RELEASE_RC4.txt 保留。
+
+GitHub Windows CI
+- 源码提交：3b3ab64073e14942148d0a4d3d5c92230cbca283。
+- 运行：https://github.com/Y-Deng/VimCanvas/actions/runs/38534499288
+- 后台 20/20、核心 Electron GUI 7/7、许可清单、NSIS/ZIP 构建及发布包
+  验证全部通过。
+- Artifact ID：11879803353；下载：
+  https://github.com/Y-Deng/VimCanvas/actions/runs/38534499288/artifacts/11879803353
+  当前到期时间为 2027-01-12。
+- 云端已生成 RC5 NSIS，但本机经临时中转下载速度约 0.1 MB/s，已停止非必要
+  下载。系统中的应用内容已由同一 RC5 文件树更新并逐文件验证；本轮仍不把
+  “构建安装器成功”写成“NSIS 覆盖安装已人工验收”。
+
+历史证据、RC4 云端安装器及其哈希保留在 RELEASE_RC4.txt；不得把 RC4 哈希用于 RC5。

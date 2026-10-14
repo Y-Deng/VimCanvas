@@ -50,6 +50,13 @@ async function run() {
     shortcut('=');
     await until(() => evaluate("document.querySelector('#zoom-status').textContent==='110%'"), 'zoom in');
     await until(async () => (await metrics()).grid !== baseline.grid, 'grid resized');
+    // Zoom status, CSS layout and the requestAnimationFrame that reallocates
+    // Canvas backing pixels are separate browser phases. Do not sample the
+    // transient frame between layout and drawGrid; keep the exact assertion.
+    await until(async () => {
+      const current = await metrics();
+      return current.pixels === Math.floor(current.css * current.dpr);
+    }, 'canvas backing pixels settled');
     const zoomed = await metrics();
     assert(Math.abs(zoomed.dpr / baseline.dpr - 1.1) < .01);
     assert.equal(zoomed.pixels, Math.floor(zoomed.css * zoomed.dpr));

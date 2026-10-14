@@ -2,6 +2,13 @@
 
 更新时间：2026-10-14。本文交给在 **Mac 本机、已 clone 的项目根目录**工作的 Codex。
 
+## RC5 整合（2026-10-14）
+
+macOS 分支已整合 main 的 `2c81dbd` 补全／浮窗局部遮挡修复、`3b3ab64`
+缩放测试时序修正及 `9e95b8a` Windows CI 交付记录。版本为 1.0.0-rc.5；
+保留 RC4 的原生运行时、Command 输入和生命周期适配。RC5 的实际 Mac
+验收单独记录在 MACOS_VALIDATION.md，不沿用下面 RC4 的通过数字和哈希。
+
 ## macOS 实施进度（2026-10-14 本机接手后）
 
 已在 macOS 27.0.1 / arm64 上实现原生运行时恢复、平台路径、离线首启、
@@ -22,11 +29,11 @@ macOS 构建为 ad-hoc 签名、未公证；仅原生 Apple Silicon 候选包。
 
 - 仓库：<https://github.com/Y-Deng/VimCanvas>；此前确认是 Private，接手后如需操作远端，重新确认权限与可见性。
 - 本文核对的代码基线：`6a7f349e1c348af5ffe989739d9257e75294f0ae`，本地 `main` 与 `origin/main` 一致；这是编写时的本地状态，不保证接手时仍是最新远端状态。
-- `package.json`：`vimcanvas` / `1.0.0-rc.4` / `UNLICENSED`；产品名 `VimCanvas`，app ID `io.vimcanvas.editor`。
+- `package.json`：`vimcanvas` / `1.0.0-rc.5` / `UNLICENSED`；产品名 `VimCanvas`，app ID `io.vimcanvas.editor`。
 - **macOS 尚未实现完整安装包，尚无 Mac 实机通过记录。** 本文是基于源码的交接方案，不是已完成的 Mac 功能说明。
 - Mac 的 CPU 架构、系统版本、签名证书目前未知。先检查本机；优先完成本机原生架构，不默认 Intel、Rosetta 或 Universal。
 - 用户目前只做小范围测试。默认不新增第三方插件，不购买证书，不公开仓库，不发公开 Release，不创建稳定 `v1.0.0` 标签；这些决策须另行确认。
-- `Handoff.md` 顶部是 Windows RC4 状态，下半部分保留 RC3 历史。**本次 Mac 工作以本文和当前代码为入口，不照搬旧文档中的 Windows 命令、旧 Git 状态和旧恢复流程。**
+- `Handoff.md` 顶部是 Windows RC5 状态，下半部分保留 RC4/RC3 历史。**本次 Mac 工作以本文和当前代码为入口，不照搬旧文档中的 Windows 命令、旧 Git 状态和旧恢复流程。**
 
 本次 Windows 侧只新增交接文档、添加入口，没有实现 Mac 代码，也没有运行 Mac 测试。本文的创建不代表已提交或推送；若 clone 中没有本文，请用户把它复制到项目根目录。
 
@@ -272,7 +279,7 @@ Windows 曾在本地代理环境中发生 Electron 在测试入口前退出，�
 - Mac 验收报告：自动与人工分开，未测项目明确，列出已知限制。
 - 保留 Windows 工作流，并更新 `README.md`、相关打包说明和本交接文档中的实施进度。
 
-候选包可能尚未公证；不要叫它“已完成跨平台正式版”。现有 Windows 版本也仍是 RC4。历史依赖审计记录有 2 个 low（Mermaid 间接 KaTeX），不是本轮新扫描，更不是安全/法律审计结论；升级依赖应另做验证。原创代码 `UNLICENSED` 不替代第三方许可证，Mac 分发也要保留相应许可和源码材料。
+候选包可能尚未公证；不要叫它“已完成跨平台正式版”。现有 Windows 版本也仍是 RC5。历史依赖审计记录有 2 个 low（Mermaid 间接 KaTeX），不是本轮新扫描，更不是安全/法律审计结论；升级依赖应另做验证。原创代码 `UNLICENSED` 不替代第三方许可证，Mac 分发也要保留相应许可和源码材料。
 
 本机可先完成适配，不要求另建仓库或复制一份分叉工程。修改不要触及物理机器的私人文档、系统 nvim、全局安全开关。Git 提交/推送/创建 PR/远端 CI 按当前授权执行；本交接文件不是远端发布授权。
 

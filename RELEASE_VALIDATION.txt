@@ -1,4 +1,18 @@
-VimCanvas 1.0.0-rc.4 validation - 2026-10-14
+VimCanvas 1.0.0-rc.5 validation - 2026-10-14
+
+RC5 local-rendering update:
+- Insert completion and overlapping plugin floats no longer disable the entire
+  Markdown/LaTeX presentation layer. Neovim reports screen-grid occlusion
+  rectangles and the renderer exposes only intersecting rich blocks.
+- The cursor block remains source-visible in Normal/Insert mode; unaffected
+  headings, formulas, images and diagrams stay mounted while a menu is open.
+- All 20 backend suites passed locally, including real LazyVim completion,
+  image/LaTeX Zen-mode protocol checks and renderer DOM-retention assertions.
+- The restricted agent process still exits before the full Electron+LazyVim
+  GUI entrypoint. This is not recorded as a desktop pass; normal-session or CI
+  GUI confirmation remains separate from the protocol and renderer evidence.
+
+The RC4 evidence below is retained as the previous release baseline.
 
 RC4 small-group testing update:
 - The user selected small-group testing. Unsigned ZIP/NSIS and manual updates

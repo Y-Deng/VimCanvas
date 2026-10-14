@@ -821,6 +821,7 @@ function currentInlineSignature(buffer) {
     state.viewport.bottomLine,
     buffer.lineLayout,
     buffer.previewRows || buffer.imageRows,
+    buffer.occlusions,
     previewRegistry.revision,
     buffer.inlineAllowed,
     modeCategory(state.mode),
@@ -829,6 +830,14 @@ function currentInlineSignature(buffer) {
     state.cellHeight,
     state.inlineEnabled,
   ]);
+}
+
+function intersectsNativeOcclusion(left, top, right, bottom, occlusions) {
+  return (occlusions || []).some(rect => Number.isFinite(rect?.row)
+    && Number.isFinite(rect?.column) && Number.isFinite(rect?.width) && Number.isFinite(rect?.height)
+    && rect.width > 0 && rect.height > 0
+    && left < rect.column + rect.width && rect.column < right
+    && top < rect.row + rect.height && rect.row < bottom);
 }
 
 function mermaidSvg(source) {
@@ -993,6 +1002,12 @@ function renderInlinePreview() {
         if (!layout.has(line + 1) || layout.get(line)?.endRow !== layout.get(line + 1)?.row) contiguous = false;
       }
       if (!contiguous) continue;
+      const leftColumn = buffer.viewport.leftColumn || 0;
+      const rightColumn = leftColumn + buffer.viewport.width;
+      // Neovim draws Insert completion into the native Canvas grid. Expose
+      // only the blocks physically below it; every unaffected block remains
+      // mounted and rendered while the menu is open.
+      if (intersectsNativeOcclusion(leftColumn, first.row, rightColumn, last.endRow, buffer.occlusions)) continue;
       const entry = inlineNodes.get(block.id) || createInlineNode(block);
       if (block.kind === 'image') loadImageContent(block, entry, buffer);
       const element = entry.element;
@@ -1002,7 +1017,7 @@ function renderInlinePreview() {
       element.dataset.screenColumn = String(buffer.viewport.leftColumn || 0);
       element.style.top = `${first.row * state.cellHeight}px`;
       element.style.height = `${Math.max(state.cellHeight, (last.endRow - first.row) * state.cellHeight)}px`;
-      element.style.left = `${(buffer.viewport.leftColumn || 0) * state.cellWidth}px`;
+      element.style.left = `${leftColumn * state.cellWidth}px`;
       element.style.width = `${buffer.viewport.width * state.cellWidth}px`;
       element.style.right = 'auto';
       element.style.background = integerToCss(state.background, '#11111b');

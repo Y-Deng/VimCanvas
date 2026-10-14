@@ -32,24 +32,58 @@ function M.allowed(window)
         if not other_config.hide then
           local other_buf = vim.api.nvim_win_get_buf(other)
           -- Buffer-global virtual rows still cannot represent two file editors.
-          if (other_config.relative == '' and vim.bo[other_buf].buftype == '')
-              or overlaps(window, other, other_config) then allowed = false end
+          -- Floating plugin windows are reported as local occlusions below;
+          -- they no longer disable every preview in the document.
+          if other_config.relative == '' and vim.bo[other_buf].buftype == '' then allowed = false end
         end
       end
     end
   elseif zen and zen.win and zen.win.win == window and config.relative ~= '' then
     allowed = true
-    for _, other in ipairs(windows) do
-      if other ~= window then
-        local other_config = vim.api.nvim_win_get_config(other)
-        if other_config.relative ~= '' and not other_config.hide
-            and (other_config.zindex or 50) >= (config.zindex or 50) then allowed = false end
+  end
+  local mode = vim.api.nvim_get_mode().mode:sub(1, 1)
+  -- The Insert completion menu is part of the composed screen grid. Keep the
+  -- document layout stable while it is visible; snapshot.lua reports its
+  -- rectangle so the renderer can expose only the native cells underneath it.
+  return allowed
+    and not (mode == 'v' or mode == 'V' or mode == '\22' or mode == 's' or mode == 'S' or mode == '\19')
+end
+
+function M.occlusions(window)
+  local result = {}
+  local config = vim.api.nvim_win_get_config(window)
+  local current_is_float = config.relative ~= ''
+  for _, other in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    if other ~= window then
+      local other_config = vim.api.nvim_win_get_config(other)
+      local above = not current_is_float
+        or (other_config.zindex or 50) >= (config.zindex or 50)
+      if other_config.relative ~= '' and not other_config.hide and above
+          and overlaps(window, other, other_config) then
+        local pos = vim.api.nvim_win_get_position(other)
+        local border = other_config.border
+        local padding = border and border ~= 'none' and border ~= '' and 2 or 0
+        result[#result + 1] = {
+          kind = 'floating-window', row = pos[1], column = pos[2],
+          width = vim.api.nvim_win_get_width(other) + padding,
+          height = vim.api.nvim_win_get_height(other) + padding,
+          windowId = other,
+        }
       end
     end
   end
-  local mode = vim.api.nvim_get_mode().mode:sub(1, 1)
-  return allowed and vim.fn.pumvisible() == 0
-    and not (mode == 'v' or mode == 'V' or mode == '\22' or mode == 's' or mode == 'S' or mode == '\19')
+  if vim.fn.pumvisible() ~= 0 then
+    local popup = vim.fn.pum_getpos()
+    if type(popup) == 'table' and type(popup.row) == 'number' and type(popup.col) == 'number'
+        and type(popup.width) == 'number' and type(popup.height) == 'number'
+        and popup.width > 0 and popup.height > 0 then
+      result[#result + 1] = {
+        kind = 'popupmenu', row = popup.row, column = popup.col,
+        width = popup.width, height = popup.height,
+      }
+    end
+  end
+  return result
 end
 
 function M.refresh()

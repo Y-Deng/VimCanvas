@@ -80,10 +80,11 @@ async function run(){
       assert(zen.inlineAllowed);assert.equal(zen.previewRows['4'],3);
       assert(zen.lineLayout.some(l=>l.line===2));
       const popup=await lua("local b=vim.api.nvim_create_buf(false,true); return vim.api.nvim_open_win(b,false,{relative='editor',row=1,col=1,width=12,height=2,zindex=200})");
-      assert.equal(Object.keys((await snapshot()).previewRows).length,0);
+      const obscured=await snapshot();assert.equal(obscured.previewRows['4'],3);
+      assert(obscured.occlusions.some(rect=>rect.kind==='floating-window'));
       await client.request('nvim_win_close',[popup.id??popup,true]);
       assert.equal((await snapshot()).previewRows['4'],3);
-      await lua('Snacks.zen()');log('PASS real LazyVim Snacks Zen .tex preview and upper-popup suppression/restoration');
+      await lua('Snacks.zen()');log('PASS real LazyVim Snacks Zen .tex preview and local upper-popup occlusion/restoration');
     }
   }catch(error){
     // Report before qa!: the SDK may close its transport during cleanup.

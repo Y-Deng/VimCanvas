@@ -98,18 +98,34 @@ async function run() {
     assert.equal(view.previewRows[String(math.end)], 3, 'same window policy for virtual rows');
     log('PASS cursor source reveal/restore and virtual preview rows alongside Explorer');
 
+    await client.request('nvim_input', ['i']);
+    await delay(50);
+    assert.equal((await client.request('nvim_get_mode', [])).mode, 'i');
+    assert.equal(await lua("return vim.fn.complete(vim.fn.col('.'), {'alpha_item','beta_item'})"), 0);
+    await delay(80);
+    view = await snapshot();
+    assert.equal(await lua('return vim.fn.pumvisible()'), 1);
+    assert.equal(view.inlineAllowed, true, 'completion must not disable the document preview');
+    assert.equal(view.previewRows[String(math.end)], 3, 'completion must keep rich layout rows stable');
+    assert(view.occlusions.some(rect => rect.width > 0 && rect.height > 0),
+      'completion-related native windows must report local occlusions');
+    await client.request('nvim_input', ['<Esc>']); await delay(60); await dismiss();
+    assert.equal((await snapshot()).occlusions.length, 0);
+    log('PASS Insert completion reports local occlusion without disabling other previews');
+
     const popup = await lua(`local b=vim.api.nvim_create_buf(false,true)
       local pos=vim.api.nvim_win_get_position(vim.api.nvim_get_current_win())
       return vim.api.nvim_open_win(b,false,{relative='editor',row=2,col=pos[2]+5,width=20,height=3,zindex=200})`);
     view = await snapshot();
-    assert.equal(view.inlineAllowed, false);
-    assert.equal(Object.keys(view.previewRows).length, 0);
+    assert.equal(view.inlineAllowed, true);
+    assert.equal(view.previewRows[String(math.end)], 3);
+    assert(view.occlusions.some(rect => rect.kind === 'floating-window'));
     await client.request('nvim_win_close', [popup.id ?? popup, true]);
     assert.equal((await snapshot()).inlineAllowed, true);
     await lua('for _,p in ipairs(Snacks.picker.get()) do p:close() end');
     await client.request('nvim_command', ['vsplit']);
     assert.equal((await snapshot()).inlineAllowed, false, 'two file editors retain native rendering');
-    log('PASS overlapping popup suppression/restoration and ordinary split protection');
+    log('PASS local popup occlusion/restoration and ordinary split protection');
     completed = true;
   } catch (error) {
     process.stderr.write((error.stack || error) + '\n');

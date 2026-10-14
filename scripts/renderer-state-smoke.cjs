@@ -163,6 +163,13 @@ async function run() {
   assert.equal(hook.metrics().domCreates,0);
   assert.equal(hook.metrics().parses,0);
   console.log('PASS mismatched RPC/snapshot bottom bounds do not blink on cursor movement');
+  callbacks.buffer({...snapshot,text:undefined,occlusions:[{kind:'popupmenu',row:4,column:0,width:20,height:2}]});await tick();
+  assert(heading.isConnected,'completion keeps non-overlapping rich blocks rendered');
+  assert(!diagram.isConnected,'native completion cells remain visible above an intersecting rich block');
+  callbacks.buffer({...snapshot,text:undefined,occlusions:[]});await tick();
+  assert(heading.isConnected && diagram.isConnected,'closing completion restores only the intersecting block');
+  assert.equal(hook.metrics().parses,0);assert.equal(hook.metrics().domCreates,0);
+  console.log('PASS completion popup occludes only intersecting rich blocks');
   const oldFrame=JSON.stringify([...rowCommands]);
   const oldCursor=document.querySelector('#cursor-overlay').style.transform;
   const oldTop=diagram.style.top;

@@ -1,4 +1,7 @@
-VimCanvas 1.0.0-rc.4 — macOS 小范围测试候选包
+VimCanvas 1.0.0-rc.5 — macOS 小范围测试候选包
+
+RC5 包含补全菜单／插件浮窗的局部遮挡修复：仅让出被遮挡的预览块，
+其余 Markdown/LaTeX 预览保持显示；关闭浮层后恢复原节点。
 
 本批次为原生 Apple Silicon arm64；未验证 Intel、Rosetta 或 Universal。
 最低系统声明为 macOS 13.0（Electron 44 的要求）；实际验证系统见 MACOS_VALIDATION.md。
@@ -7,6 +10,8 @@ VimCanvas 1.0.0-rc.4 — macOS 小范围测试候选包
 安装
 打开 DMG，把 VimCanvas.app 拖到 Applications，或用户可写的应用目录。
 也可以解压 ZIP，再移动 VimCanvas.app。完整保留 .app 内部内容。
+只保留应用目录中的一份 .app；验包或解压产生的多份 .app 可能被系统搜索
+登记成重复应用。确认安装成功后将多余副本移入废纸篓，DMG/ZIP 可保留备份。
 首次打开若被 Gatekeeper 拦截，按系统“隐私与安全性”中单个应用的
 “仍要打开”提示处理。不要关闭 Gatekeeper/SIP，也不要移除整个目录的隔离属性。
 官方说明：https://support.apple.com/en-gb/102445
