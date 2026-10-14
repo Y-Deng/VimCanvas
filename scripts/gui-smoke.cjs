@@ -34,6 +34,9 @@ dialog.showMessageBox = async (_win, options) => {
 };
 
 async function run(win) {
+  // Keep the complete initial fixture onscreen on the hosted 1024x768 desktop.
+  // Reset before the explicit narrow-window, fixed-cell-size assertions below.
+  if (process.env.CI) win.webContents.setZoomFactor(0.65);
   const evaluate = code => win.webContents.executeJavaScript(code);
   const waitFor = async (expression, label) => {
     const deadline = Date.now() + 6000;
@@ -144,6 +147,7 @@ async function run(win) {
   await screenshot('08-command-cursor');
   press('Escape', false);
   await waitFor(`document.querySelector('#mode-status').textContent === 'NORMAL'`, 'command Escape restores Normal');
+  win.webContents.setZoomFactor(1);
   win.setSize(1000, 700);
   await waitFor(`document.querySelector('#grid-status').textContent.startsWith('109')`, 'narrow window resized');
   await go(1);
