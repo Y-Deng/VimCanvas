@@ -21,6 +21,8 @@ contextBridge.exposeInMainWorld('vimcanvas', Object.freeze({
   onDesktopState: callback => subscribe('desktop:state', callback),
   onBackendReset: callback => subscribe('desktop:reset', callback),
   onImagesChanged: callback => subscribe('desktop:invalidate-images', callback),
+  onEditAction: callback => subscribe('desktop:edit', callback),
+  platform: process.platform,
   testMode: process.env.VIMCANVAS_TEST_MODE === '1',
   input: (keys) => ipcRenderer.send('nvim:input', String(keys)),
   resize: (columns, rows) => ipcRenderer.send('nvim:resize', { columns, rows }),

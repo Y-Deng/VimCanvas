@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
-const output = path.resolve(process.env.VIMCANVAS_QA_OUTPUT || path.join(root, '../../work/vimcanvas-qa'));
+const output = path.resolve(process.env.VIMCANVAS_QA_OUTPUT || path.join(root, 'work/vimcanvas-qa'));
 fs.mkdirSync(output, { recursive: true });
 fs.cpSync(path.join(root, 'examples/images'), path.join(output, 'images'), { recursive: true });
 const original = fs.readFileSync(path.join(root, 'examples/welcome.md'), 'utf8').replaceAll('\r\n', '\n').trimEnd();
@@ -49,6 +49,22 @@ async function run(win) {
     win.webContents.sendInputEvent({ type: 'keyUp', keyCode: key });
   };
   const type = async text => { for (const key of text) { press(key); await delay(15); } };
+  const writeFixture = async label => {
+    // ':' changes Chromium focus asynchronously. Sending 'w' after an
+    // arbitrary 15ms delay can hit the previous input target on a busy Mac.
+    // Keep native key injection, but wait for the real mode/focus transition
+    // and verify Neovim received the command before submitting it.
+    press(':');
+    await waitFor(`document.querySelector('#mode-status').textContent === 'COMMAND' && document.activeElement.id === 'ime-input'`, 'write command input ready');
+    await type('w');
+    const client = require('../main.cjs').getNvimForTest();
+    const deadline = Date.now() + 3000;
+    let command;
+    do { command = await client.request('nvim_eval', ['getcmdline()']); if(command === 'w') break; await delay(20); } while(Date.now() < deadline);
+    assert.equal(command, 'w', 'native write command must reach Neovim');
+    press('Enter', false);
+    await waitFor(`window.__qaBuffer.modified === false && document.querySelector('#mode-status').textContent === 'NORMAL'`, label);
+  };
   const go = async line => {
     await type(`${line}gg`);
     await waitFor(`window.__qaBuffer?.cursorLine === ${line - 1}`, 'cursor at line ' + line);
@@ -104,6 +120,36 @@ async function run(win) {
   log('PASS partial Canvas painting matches a full repaint pixel-for-pixel');
   press('i');
   await waitFor(`document.querySelector('#mode-status').textContent === 'INSERT' && document.activeElement.id === 'ime-input'`, 'Insert mode has editable IME focus');
+  // Exercise the RC5 popup fix in the core suite without installing an LSP
+  // or a native completion plugin. Neovim owns the real completion menu.
+  const nvim = require('../main.cjs').getNvimForTest();
+  await nvim.request('nvim_command', ['set completeopt=menu,menuone,noselect']);
+  await waitFor(`!window.__vimcanvasTest.presentation().framePending && !window.__vimcanvasTest.presentation().inlinePending`, 'Insert preview frame settled');
+  await evaluate(`
+    const cw=window.__vimcanvasTest.presentation().cellWidth;
+    const ch=window.__vimcanvasTest.displaySettings().editorLineHeight;
+    window.__completionBlocks=[...document.querySelectorAll('.inline-block')].map(node=>({node,
+      left:parseFloat(node.style.left)/cw, right:(parseFloat(node.style.left)+parseFloat(node.style.width))/cw,
+      top:parseFloat(node.style.top)/ch, bottom:(parseFloat(node.style.top)+parseFloat(node.style.height))/ch}));
+    window.__vimcanvasTest.resetMetrics();
+  `);
+  await nvim.request('nvim_exec_lua', ["return vim.fn.complete(vim.fn.col('.'), {'alpha_item','beta_item','gamma_item'})", []]);
+  await waitFor(`(() => {
+    const b=window.__qaBuffer, occ=b?.occlusions||[];
+    if (!b?.inlineAllowed || !occ.some(r=>r.kind==='popupmenu')) return false;
+    const hit=e=>occ.some(r=>e.left<r.column+r.width && r.column<e.right && e.top<r.row+r.height && r.row<e.bottom);
+    const kept=window.__completionBlocks.filter(e=>!hit(e));
+    return kept.length>0 && window.__completionBlocks.every(e=>e.node.isConnected===!hit(e));
+  })()`, 'real completion keeps unaffected DOM nodes and exposes occluded native cells');
+  assert.equal(await nvim.request('nvim_eval', ['pumvisible()']), 1);
+  assert.equal(await evaluate('window.__qaBuffer.text'), original);
+  await guiResult.settlePage(win);
+  await screenshot('02a-completion-local-occlusion');
+  await nvim.request('nvim_input', ['<C-e>']);
+  await waitFor(`window.__qaBuffer.occlusions.length===0 && window.__completionBlocks.every(e=>e.node.isConnected)`, 'closing completion restores the same rich DOM nodes');
+  assert.equal((await evaluate('window.__vimcanvasTest.metrics()')).parses, 0);
+  assert.equal((await evaluate('window.__vimcanvasTest.metrics()')).domCreates, 0);
+  log('PASS real completion preserves source text, unaffected DOM and parse cache');
   await type('xy');
   await waitFor(`window.__qaBuffer.text.includes('xy')`, 'typed text reaches real buffer');
   press('Enter', false);
@@ -151,8 +197,13 @@ async function run(win) {
   press('Escape', false);
   await waitFor(`document.querySelector('#mode-status').textContent === 'NORMAL'`, 'command Escape restores Normal');
   win.webContents.setZoomFactor(1);
+  const wideColumns = await evaluate('window.__vimcanvasTest.presentation().columns');
   win.setSize(1000, 700);
-  await waitFor(`document.querySelector('#grid-status').textContent.startsWith('109')`, 'narrow window resized');
+  await waitFor(`(() => {
+    const canvas = document.querySelector('#canvas-shell');
+    const columns = Number(document.querySelector('#grid-status').textContent.split(' ')[0]);
+    return columns < ${wideColumns} && columns === Math.floor(canvas.clientWidth / window.__vimcanvasTest.presentation().cellWidth);
+  })()`, 'narrow window resized');
   await go(1);
   await go(17);
   await waitFor(`window.__qaBuffer.lineLayout.some(l => l.endRow-l.row > 1)`, 'wrapped source lines measured by Neovim');
@@ -164,14 +215,13 @@ async function run(win) {
   await waitFor(`window.__qaBuffer.text.includes('中文测试')`, 'Chinese text committed to real buffer');
   press('Escape', false);
   await waitFor(`document.querySelector('#mode-status').textContent === 'NORMAL'`, 'Normal after Chinese input');
-  await type(':w'); press('Enter', false);
-  await waitFor(`window.__qaBuffer.modified === false`, 'write command clears modified state');
+  await writeFixture('write command clears modified state');
   assert(fs.readFileSync(fixture, 'utf8').includes('中文测试'));
   log('PASS saved Chinese content verified on disk');
   press('u');
   await waitFor(`window.__qaBuffer.text === ${JSON.stringify(original)}`, 'undo Chinese insertion');
-  await type(':w'); press('Enter', false);
-  await waitFor(`window.__qaBuffer.modified === false`, 'restore test fixture');
+  await writeFixture('restore test fixture');
+  assert.equal(fs.readFileSync(fixture,'utf8'), original+'\n', 'restored file must also match on disk');
   fs.writeFileSync(path.join(output, 'events.json'), JSON.stringify(await evaluate(`({events:window.__qaEvents,errors:window.__qaErrors})`), null, 2));
   const pixels = await evaluate(`(() => {const c=document.querySelector('#nvim-canvas'); return {width:c.width,height:c.height};})()`);
   assert(pixels.width > 0 && pixels.height > 0);

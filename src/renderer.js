@@ -3,9 +3,11 @@ import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import { marked } from 'marked';
 import markedKatex from 'marked-katex-extension';
+import { withBlockMathStart } from './markdown-math.cjs';
 import mermaid from 'mermaid';
 import { version } from '../package.json';
 import { installDesktopUi } from './desktop-ui.js';
+import { pdfPreview } from './pdf-preview.js';
 import { InlineDocumentCache, BufferSnapshotStore } from './render-cache.cjs';
 import { createPreviewRegistry } from './preview-providers.cjs';
 import {
@@ -22,7 +24,7 @@ import {
 } from './inline-blocks.cjs';
 
 marked.use({ gfm: true, breaks: false });
-marked.use(markedKatex({ throwOnError: false, nonStandard: true }));
+marked.use(withBlockMathStart(markedKatex({ throwOnError: false, nonStandard: true })));
 let displaySettings = loadDisplaySettings(window.localStorage);
 
 function configureMermaid(fontFamily) {
@@ -124,6 +126,7 @@ let previewPlanKey = '';
 let previewPlanContentKey = '';
 let previewSourceRanges = [];
 let previewPlanHasRanges = false;
+let previewFontRevision = 0;
 let previewMousePosition = null;
 let settingsBeforeOpen = null;
 let settingsLayoutHandle = null;
@@ -177,6 +180,7 @@ function scheduleSettingsRelayout() {
     settingsLayoutHandle = null;
     state.inlineSignature = '';
     updateViewportMetrics();
+    syncPreviewPlan();
     queueInlineRender();
   });
 }
@@ -212,14 +216,15 @@ function syncPreviewPlan() {
   if (!buffer || !setLayout) return;
   const provider = previewRegistry.resolve(buffer);
   const contentKey = JSON.stringify([buffer.bufferId, buffer.changedtick, buffer.filePath, buffer.filetype,
-    previewRegistry.revision, provider?.id, state.inlineEnabled]);
+    previewRegistry.revision, provider?.id, state.inlineEnabled, buffer.viewport?.width,
+    state.cellWidth, state.cellHeight, displaySettings.previewFontFamily, displaySettings.previewFontSize, previewFontRevision]);
   if (contentKey === previewPlanContentKey && previewPlanKey) return;
   let ranges = [];
   let parsed = false;
   try {
     ranges = provider && state.inlineEnabled ? documentCache.get(buffer)
       .filter(block => block.extraRows > 0).slice(0, 256)
-      .map(block => ({ start: block.start, end: block.end, extraRows: block.extraRows })) : [];
+      .map(block => measurePreviewRange(block, buffer)).filter(Boolean) : [];
     const diagnostic = documentCache.diagnostics[0];
     previewStatusElement.textContent = diagnostic && provider && state.inlineEnabled
       ? `${provider.id} · ${documentCache.diagnostics.length} 处保留源码` : provider?.id || '纯源码';
@@ -245,6 +250,32 @@ function syncPreviewPlan() {
     if (previewPlanKey === key) previewPlanKey = '';
     statusElement.textContent = `预览布局暂不可用：${error.message}`;
   });
+}
+
+function measurePreviewRange(block, buffer) {
+  const range = { start: block.start, end: block.end, extraRows: block.extraRows };
+  if (!block.kind.startsWith('latex-')) return range;
+  const width = buffer.viewport?.width * state.cellWidth;
+  if (!(width > 20)) return range;
+  const probe = document.createElement('div');
+  // Same sanitized markup, font and width as the final overlay, without a
+  // fixed height. Never measure scrollHeight on a height-constrained overlay:
+  // that makes virtual-row allocation depend on its own previous allocation.
+  probe.className = `inline-block inline-${block.kind}`;
+  Object.assign(probe.style, { position: 'absolute', left: '-100000px', right: 'auto',
+    top: '0', width: `${width}px`, height: 'auto', visibility: 'hidden', pointerEvents: 'none' });
+  probe.innerHTML = DOMPurify.sanitize(previewRegistry.render(block), {
+    USE_PROFILES: { html: true, svg: true, svgFilters: true, mathMl: true },
+    FORBID_TAGS: ['img', 'picture', 'source', 'image'],
+  });
+  canvasShell.append(probe);
+  const height = probe.getBoundingClientRect?.().height;
+  probe.remove();
+  if (!(height > 0)) return range; // Non-layout test hosts; actual Chromium measures.
+  const heightRows = Math.ceil((height + 1) / state.cellHeight);
+  // Oversized paragraphs remain editable source, not a truncated overlay.
+  if (heightRows > 128) return null;
+  return { ...range, heightRows };
 }
 
 function queueFrame() {
@@ -649,6 +680,10 @@ window.vimcanvas.onZoom(({ percent }) => {
 document.fonts.load('14px "VimCanvas Symbols"').then(() => {
   calculateGridSize(); invalidateGrid(); queueFrame();
 });
+document.fonts.addEventListener?.('loadingdone', () => {
+  previewFontRevision++;
+  syncPreviewPlan(); queueInlineRender();
+});
 
 function encodeLiteralText(text) {
   return text.replaceAll('<', '<LT>').replaceAll('\r\n', '<CR>').replaceAll('\n', '<CR>');
@@ -672,6 +707,15 @@ const specialKeys = new Map([
 
 function handleKeydown(event) {
   if (event.isComposing || state.composing) return;
+  // macOS Option produces text/dead keys. Let the text input commit it rather
+  // than converting the composed character into a Neovim Alt mapping.
+  if (window.vimcanvas.platform === 'darwin' && event.altKey && !event.ctrlKey && !event.metaKey
+      && (event.key === 'Dead' || event.key.length === 1)) {
+    if (!acceptsBrowserText() && event.key !== 'Dead') {
+      event.preventDefault(); window.vimcanvas.input(encodeLiteralText(event.key));
+    }
+    return;
+  }
   committedComposition = '';
   let keyName = specialKeys.get(event.key);
   if (!keyName && /^F\d{1,2}$/.test(event.key)) keyName = event.key;
@@ -873,7 +917,7 @@ function createImageContent(block, entry) {
     figure.title = `${image.href}\n点击图片可编辑源码`;
     figure.append(img); figure.append(message); figure.append(caption);
     gallery.append(figure);
-    const picture = { ...image, img, message, state: 'idle', tick: null };
+    const picture = { ...image, img, message, caption, state: 'idle', tick: null };
     img.onload = () => { picture.state = 'loaded'; img.hidden = false; message.hidden = true; };
     img.onerror = () => {
       picture.state = 'error'; img.hidden = true; message.hidden = false;
@@ -889,7 +933,7 @@ function loadImageContent(block, entry, buffer) {
     picture.tick = buffer.changedtick;
     picture.state = 'loading';
     const job = window.vimcanvas.loadImage({ bufferId: buffer.bufferId, changedtick: buffer.changedtick, href: picture.href });
-    job.then(result => {
+    job.then(async result => {
       if (inlineNodes.get(block.id) !== entry) return;
       if (!result.ok) {
         picture.state = 'error';
@@ -900,8 +944,15 @@ function loadImageContent(block, entry, buffer) {
         }
         return;
       }
-      entry.imageBytes = (entry.imageBytes || 0) + result.dataUrl.length;
-      picture.img.src = result.dataUrl;
+      let dataUrl = result.dataUrl;
+      if (result.mime === 'application/pdf') {
+        const rendered = await pdfPreview(dataUrl);
+        if (inlineNodes.get(block.id) !== entry) return;
+        dataUrl = rendered.dataUrl;
+        picture.caption.textContent = `${picture.title || picture.alt || picture.href} · PDF 第 1/${rendered.pages} 页`;
+      }
+      entry.imageBytes = (entry.imageBytes || 0) + dataUrl.length;
+      picture.img.src = dataUrl;
       // onload exposes the image only once decoding succeeds.
     }).catch(error => {
       picture.state = 'error'; picture.message.textContent = `图片加载失败：${error.message}`;
@@ -1006,7 +1057,9 @@ function renderInlinePreview() {
       element.dataset.screenRow = String(first.row);
       element.dataset.screenColumn = String(buffer.viewport.leftColumn || 0);
       element.style.top = `${first.row * state.cellHeight}px`;
-      element.style.height = `${Math.max(state.cellHeight, (last.endRow - first.row) * state.cellHeight)}px`;
+      const endRow = last.fullEndRow ?? last.endRow;
+      element.style.height = `${Math.max(state.cellHeight, (endRow - first.row) * state.cellHeight)}px`;
+      element.style.clipPath = endRow > last.endRow ? `inset(0 0 ${(endRow - last.endRow) * state.cellHeight}px 0)` : '';
       element.style.left = `${leftColumn * state.cellWidth}px`;
       element.style.width = `${buffer.viewport.width * state.cellWidth}px`;
       element.style.right = 'auto';
@@ -1209,6 +1262,7 @@ if (window.vimcanvas.testMode) {
   window.__vimcanvasTest = Object.freeze({
     buffer: () => snapshotStore.current,
     presentation: () => ({ mode: state.mode, redrawIncomplete: state.redrawIncomplete, uiRevision: state.uiRevision,
+      columns: state.columns, cellWidth: state.cellWidth,
       sourceCursorLine: state.sourceCursorLine, bufferCursorLine: state.buffer?.cursorLine,
       bufferRevision: state.buffer?.uiRevision, layoutPending: state.layoutPending,
       framePending: frameHandle !== null, inlinePending: inlineRequested }),

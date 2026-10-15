@@ -3,7 +3,7 @@ const {spawn}=require('node:child_process');
 const fs=require('node:fs');
 const path=require('node:path');
 const assert=require('node:assert/strict');
-const {attach}=require('neovim');
+const {attachManagedNvim:attach}=require('../src/rpc-session.cjs');
 const {backendProfile}=require('../src/backend-profile.cjs');
 const {createLatexProvider}=require('../src/latex-preview.cjs');
 const provider=createLatexProvider(require('katex'));
@@ -13,10 +13,9 @@ const log=s=>process.stdout.write(s+'\n');
 const fail=e=>{process.stderr.write((e.stack||e)+'\n');process.exitCode=1;};
 async function run(){
   const lazy=process.argv.includes('--lazyvim');
-  const profile=lazy?backendProfile({...process.env,VIMCANVAS_PROFILE:'lazyvim'}):null;
-  const binary=process.env.VIMCANVAS_NVIM||(process.platform==='win32'?path.join(root,'vendor/nvim/nvim-win64/bin/nvim.exe'):'nvim');
-  const proc=spawn(binary,[...(profile?profile.args:['--clean']),'--embed','-n'],{
-    cwd:root,stdio:['pipe','pipe','pipe'],windowsHide:true,...(profile?{env:profile.env}:{})});
+  const {profile,command:binary}=require('../src/backend-launch.cjs').resolveBackend({...process.env,VIMCANVAS_PROFILE:lazy?'lazyvim':'clean',VIMCANVAS_BACKEND:'native'});
+  const proc=spawn(binary,[...profile.args,'--cmd','let g:vimcanvas_release=1','--headless','--embed','-n'],{
+    cwd:root,stdio:['pipe','pipe','pipe'],windowsHide:true,env:profile.env});
   proc.on('error',fail);
   const client=attach({proc,options:{logger:{debug(){},info(){},warn(){},error(){}}}});
   client.on('notification',()=>{});
@@ -37,7 +36,7 @@ async function run(){
       vim.api.nvim_buf_set_lines(0,0,-1,true,...); vim.bo.modified=false; vim.api.nvim_win_set_cursor(0,{1,0})`,[
       ['% Header','','\\[','\\frac{a}{b}','\\]','','Inline $x^2$','','\\includegraphics{images/a.png}','','\\section{标题}','End']]);
     const before=await snapshot();const plan=planFor(before);
-    assert.deepEqual(plan.ranges.map(r=>r.extraRows),[3,2,11,1]);
+    assert.deepEqual(plan.ranges.map(r=>r.extraRows),[3,2,11,1,2]);
     assert(await set(plan));await redraw();
     const shown=await snapshot();
     assert.equal(shown.text,before.text);assert.equal(shown.changedtick,before.changedtick);assert.equal(shown.modified,false);
@@ -72,6 +71,12 @@ async function run(){
     assert.equal(Object.keys((await snapshot()).previewRows).length,0);
     assert(await set(planFor(latest)));
     for(const extraRows of [-1,0,12,2.5,'3']) assert.equal(await set({...planFor(latest),ranges:[{start:2,end:4,extraRows}]}),false);
+    for(const heightRows of [-1,0,129,2.5,'3']) assert.equal(await set({...planFor(latest),ranges:[{start:2,end:4,extraRows:2,heightRows}]}),false);
+    await lua('vim.api.nvim_win_set_cursor(0,{1,0})');
+    assert(await set({...planFor(latest),ranges:[{start:2,end:4,extraRows:2,heightRows:30}]}));
+    await redraw();
+    assert.equal((await snapshot()).previewRows['4'],27,'measured height is not clipped to half the viewport');
+    assert(await set(planFor(latest)));
     log('PASS actual Normal/Insert edit/Escape/undo, source reveal, stale-version rejection, Visual, preview off and layout validation');
     if(lazy){
       // Undo emits a Noice notification above Zen; overlays must stay suppressed

@@ -1,6 +1,31 @@
-# VimCanvas 1.0.0-rc.5
+# VimCanvas 1.0.0-rc.6
 
-当前为 Windows x64 私密小范围测试版，不是稳定 `v1.0.0`。最新交付包、校验值和验证范围见 [RELEASE_RC5.txt](RELEASE_RC5.txt)，测试用户操作见 [TESTING_GUIDE.txt](TESTING_GUIDE.txt)。核心 Electron 回归已接入 GitHub Windows CI，无需每次手动运行桌面脚本；原生输入法、多屏 DPI 和真实安装体验仍需实机确认。
+当前为 RC6 私密小范围测试候选版，不是稳定 `v1.0.0`。RC6 修复 LaTeX 论文的命令兼容、段落合并及高度，新增离线 PDF 插图第一页预览。Windows x64 最新已交付版本仍见 [RELEASE_RC5.txt](RELEASE_RC5.txt)，不能将本机 Mac 验证等同于 Windows RC6 通过。macOS 安装说明见 [MACOS_GUIDE.txt](MACOS_GUIDE.txt)，各批次实际验收及限制见 [MACOS_VALIDATION.md](MACOS_VALIDATION.md)。macOS 包为 ad-hoc 签名，未公证；Intel/Universal 和其他系统版本未验收。
+
+macOS 源码恢复、测试与打包（Node.js >=22.13，Git、Command Line Tools）：
+
+```sh
+npm ci
+node node_modules/electron/install.js
+npm run setup:runtime
+npm run build
+npm run check
+npm start -- examples/welcome.md
+# 或 npm start -- examples/welcome.tex
+npm test
+node scripts/test-gui-all.cjs performance-gui gui-smoke image-gui-smoke latex-gui-smoke ui-zoom-gui-smoke settings-gui-smoke desktop-gui-smoke macos-gui-smoke
+npm run package:mac
+npm run test:release:mac
+npm run test:packaged-gui:mac
+```
+
+`setup:runtime` 按官方资产 SHA-256 恢复固定 Neovim/工具，并检出 32 个锁定插件；已有不同配置或修改的下载内容会保留并报错。`.app`、DMG、ZIP 和 `SHA256SUMS-mac-arm64.txt` 写入 `dist/`；只构建目录可用 `npm run package:mac:dir`。macOS 安装版无需宿主 Node/Neovim/LazyVim，Git 操作仍需要宿主 Git。默认无隐式插件、解析器或 LSP 下载；`Cmd` 操作不会替换 Neovim `Ctrl` 映射。
+
+Mac 数据默认在 Electron appData 下的 `VimCanvas`；可显式使用 `--user-data-dir=/absolute/path` 创建独立试用 profile，该入口不迁移真实用户数据。运行时资源只读，可写插件、配置、设置与恢复副本在用户目录。构建仅使用本机原生架构，不把 Electron 改为 Universal 来混装不同架构运行时。
+
+独立 macOS workflow 使用 `macos-15` arm64 并在运行时检查架构，仅提供手动 dispatch，不自动发布。Windows workflow 保留。本地 Mac 结果不代替 Windows CI、真实中文 IME、混合 DPI 或另一台干净机器验收。
+
+以下 Windows 记录及后续原型说明不能替代本次 Mac 报告。核心 Electron 回归已接入 GitHub Windows CI；原生输入法、多屏 DPI 和真实安装体验仍需实机确认。
 
 本轮面向 Windows 11 x64 小范围测试，分发说明见 `TESTING_GUIDE.txt`。无需购买签名证书或配置自动更新，暂保留 RC 标签。默认内置环境（包括开发启动和系统模式失败后的显式回退）统一禁止首次启动时自动下载解析器/工具，修复干净机器启动卡在“按 Enter 继续”的问题。
 
@@ -58,9 +83,11 @@ RC5 修复补全菜单与插件浮窗出现时整篇文档退回源码的问题�
 - 不支持或不完整的公式保留原生源码；底栏提示保留源码的数量，悬停查看首个诊断。注释、verbatim/minted/lstlisting 等区域不渲染。
 - Markdown 与 LaTeX 已注册为独立格式提供器，共享光标显隐、缓存、图片安全桥接和 Neovim 虚拟行布局。插件接口、启停方式与限制见 [PREVIEW_PLUGINS.txt](PREVIEW_PLUGINS.txt)。这是开发者级可插拔接口，不是在线插件市场。
 
-这一版不需要 TeX 发行版；不编译整篇 PDF，不执行 `\input`、shell 命令或 TikZ，不支持文献/交叉引用排版。未支持的正文命令仍为源码，标题内未知命令也会回退源码。行内公式暂限单行，复杂内容可保持源码或使用独立公式块。
+RC6 按空行/结构边界合并连续正文，支持纯文本、常用文本样式、`\cite`/`\ref`/`\eqref` 的显式键名和公式内 `\label`/`\mbox`。预览高度根据实际字体和窗口宽度测量，修改预览字号也会重新布局。PDF 插图通过固定版本 PDF.js 在隔离 renderer/worker 中只绘制第一页，字体和编码数据全部随包，不需要 TeX、Poppler 或联网，不执行 PDF 脚本或链接。
 
-验证命令：`npm run test:latex`、`npm run test:latex-lazyvim`、`npm run test:renderer-state`。桌面测试为 `npm run test:latex-gui`，通过后截图/报告写入工作目录 `work/vimcanvas-latex-gui`。本轮解析、状态机与真实 Neovim/LazyVim 禅模式测试通过，但自动化环境的 Electron 在载入应用前退出，**GUI 视觉验收仍待正常桌面运行**。没有将旧截图当成本版验证。
+这仍不是完整 TeX 排版：不编译整篇 PDF、不执行 `\input`、shell 命令或 TikZ，不生成 BibTeX 文献编号或交叉引用编号；引用显示键名。REVTeX 的作者/浮动体/图注/参考文献等未支持命令保留源码。正文段落上限 16 KiB，测量超过 128 行的块保留源码，全文最多为前 256 个候选块预留高度。PDF 限制和安全边界见 [IMAGE_SUPPORT.txt](IMAGE_SUPPORT.txt)。
+
+验证命令：`npm run test:latex`、`npm run test:latex-lazyvim`、`npm run test:renderer-state`、`npm run test:latex-gui`、`npm run test:paper-gui`。论文级 GUI 测试包含长段落、20/28px 字号、宽窄窗口/缩放、PDF 像素、坏文件回退和脚本不执行；使用独立 profile 和临时副本。Mac 实际结果见验收报告；不再沿用早期 Windows GUI 无法启动的历史结论。
 
 ## 0.2.4 本地图片
 
@@ -121,7 +148,7 @@ RC5 修复补全菜单与插件浮窗出现时整篇文档退回源码的问题�
 
 ## Windows 快速启动
 
-要求：Node.js 22.12 或更新版本（当前锁定的 Electron 44 要求）。
+要求：Node.js 22.13 或更新版本（覆盖 Electron 44 与 PDF.js 构建依赖要求）。
 
 直接双击 `START_DEMO.cmd`。首次运行会：
 

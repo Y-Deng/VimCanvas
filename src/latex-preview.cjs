@@ -94,24 +94,97 @@ function declarationEnd(text) {
   return at < 0 ? null : group(text, at)?.end;
 }
 
-function inlineSegments(raw, requireMath = true) {
-  if (raw.length > MAX_FORMULA) return null;
+const TEXT_TAGS = { textbf: 'strong', textit: 'em', emph: 'em', texttt: 'code',
+  textrm: 'span', textnormal: 'span', textsf: 'span', underline: 'u', mbox: 'span' };
+
+// A bounded text scanner, not macro expansion. Unknown commands invalidate the
+// entire paragraph instead of silently dropping content. Only these generated
+// tags are allowed; all document text (including citation keys) stays escaped.
+function inlineSegments(raw, _requireMath = false, depth = 0) {
+  if (raw.length > MAX_FORMULA || depth > 16) return null;
   const segments = [];
-  let from = 0, found = false;
-  for (let at = 0; at < raw.length; at++) {
-    const open = raw[at] === '$' ? '$' : raw.startsWith('\\(', at) ? '\\(' : null;
-    if (!open || escaped(raw, at)) continue;
-    if (open === '$' && raw[at + 1] === '$') return null;
-    const end = closing(raw, open === '$' ? '$' : '\\)', at + open.length);
-    if (end < 0) return null;
-    segments.push({ text: raw.slice(from, at) }, { math: raw.slice(at + open.length, end) });
-    found = true;
-    at = end + (open === '$' ? 0 : 1);
-    from = at + 1;
+  const append = text => {
+    if (segments.at(-1)?.text != null) segments.at(-1).text += text;
+    else segments.push({ text });
+  };
+  for (let at = 0; at < raw.length;) {
+    const char = raw[at];
+    const open = char === '$' ? '$' : raw.startsWith('\\(', at) ? '\\(' : null;
+    if (open) {
+      if (raw.startsWith('$$', at)) return null;
+      const end = closing(raw, open === '$' ? '$' : '\\)', at + open.length);
+      if (end < 0) return null;
+      segments.push({ math: raw.slice(at + open.length, end) });
+      at = end + (open === '$' ? 1 : 2); continue;
+    }
+    if (char === '{') {
+      const argument = group(raw, at);
+      if (!argument) return null;
+      const style = /^\\(it|bf|rm|tt|em)\b\s*/.exec(argument.value);
+      const children = inlineSegments(style ? argument.value.slice(style[0].length) : argument.value, false, depth + 1);
+      if (!children) return null;
+      segments.push({ tag: style ? ({ it: 'em', em: 'em', bf: 'strong', tt: 'code', rm: 'span' })[style[1]] : 'span', children });
+      at = argument.end; continue;
+    }
+    if (char === '}' || char === '^' || char === '_') return null;
+    if (char !== '\\') { append(char === '~' ? '\u00a0' : char); at++; continue; }
+    const command = /^\\([A-Za-z]+|[^A-Za-z])/.exec(raw.slice(at));
+    if (!command) return null;
+    const name = command[1]; at += command[0].length;
+    if (/^[%&#${}_]$/.test(name) || name === ' ') { append(name); continue; }
+    if (name === ',' || name === ';' || name === ':') { append('\u2009'); continue; }
+    if (name === '!') continue;
+    if (name === 'LaTeX' || name === 'TeX' || name === 'ldots' || name === 'dots') {
+      append(name === 'ldots' || name === 'dots' ? '…' : name); continue;
+    }
+    let notes = [];
+    if (/^(cite|citep|citet)$/.test(name)) {
+      if (raw[at] === '*') at++;
+      for (let n = 0; n < 2; n++) {
+        const option = group(raw, at, '[', ']');
+        if (!option) break;
+        const note = inlineSegments(option.value, false, depth + 1);
+        if (!note) return null;
+        notes.push(...note, { text: ' ' }); at = option.end;
+      }
+    }
+    const argument = group(raw, at);
+    if (!argument) return null;
+    if (Object.hasOwn(TEXT_TAGS, name)) {
+      const children = inlineSegments(argument.value, false, depth + 1);
+      if (!children) return null;
+      segments.push({ tag: TEXT_TAGS[name], children });
+    } else if (/^(cite|citep|citet|ref|eqref|pageref)$/.test(name)) {
+      if (/[\\{}]/.test(argument.value)) return null;
+      // Fragment preview cannot know bibliography order or TeX counters.
+      // Show explicit keys, not fabricated numbers, with a visible tooltip.
+      segments.push({ tag: 'span', reference: true, children: [...notes,
+        { text: `${name === 'eqref' ? '(' : '['}${argument.value}${name === 'eqref' ? ')' : ']'}` }] });
+    } else if (name !== 'label') return null;
+    at = argument.end;
   }
-  segments.push({ text: raw.slice(from) });
-  // Never present unimplemented body commands as successfully typeset text.
-  return (found || !requireMath) && segments.every(s => s.text == null || !/[\\{}]/.test(s.text)) ? segments : null;
+  return segments;
+}
+
+function mathFragment(formula) {
+  let result = '';
+  for (let at = 0; at < formula.length;) {
+    const command = formula[at] === '\\' && /^\\(?:[A-Za-z]+|[^A-Za-z])/.exec(formula.slice(at));
+    if (!command) { result += formula[at++]; continue; }
+    at += command[0].length;
+    if (command[0] === '\\label') {
+      const argument = group(formula, at);
+      if (!argument) throw new Error('label 参数未闭合');
+      at = argument.end;
+    } else result += command[0];
+  }
+  return result;
+}
+
+function paragraphBoundary(line) {
+  return !line.trim() || HEADING_COMMAND.test(line.trim())
+    || /^\s*\\(?:begin|end|includegraphics|label|newcommand|renewcommand|providecommand|def|gdef|edef|xdef)\b/.test(line)
+    || /^\s*(?:\$\$|\\\[)/.test(line);
 }
 
 function headingArgument(text, command) {
@@ -218,10 +291,17 @@ function parseLatex(text) {
       line = end;
       continue;
     }
-    const segments = inlineSegments(raw);
+    // Physical source line breaks are spaces in a TeX paragraph, not separate
+    // preview blocks. Preserve the full source range for editing and undo.
+    if (paragraphBoundary(raw)) continue;
+    let end = line;
+    while (end + 1 < lines.length && !paragraphBoundary(lines[end + 1])) end++;
+    const paragraph = lines.slice(line, end + 1).join(' ').trim();
+    const segments = inlineSegments(paragraph);
     if (segments) {
-      blocks.push({ kind: 'latex-inline', start: line, end: line, source: source[line], segments, display: false, extraRows: 2 });
+      blocks.push({ kind: 'latex-inline', start: line, end, source: source.slice(line, end + 1).join('\n'), segments, display: false, extraRows: 2 });
     }
+    line = end;
   }
   return { blocks, macros, diagnostics };
 }
@@ -242,10 +322,13 @@ function createLatexProvider(katex) {
           const key = JSON.stringify([block.kind, block.headingLevel, block.display, renderKey, block.segments]);
           let html = htmlCache.get(key);
           if (html === undefined) {
-            html = block.segments.map(segment => segment.math == null ? escapeHtml(segment.text) : katex.renderToString(segment.math, {
+            const renderSegments = segments => segments.map(segment => segment.tag
+              ? `<${segment.tag}${segment.reference ? ' class="latex-reference" title="引用键名；预览不生成文献或交叉引用编号"' : ''}>${renderSegments(segment.children)}</${segment.tag}>`
+              : segment.math == null ? escapeHtml(segment.text) : katex.renderToString(mathFragment(segment.math), {
             displayMode: block.display, throwOnError: true, trust: false, strict: 'error',
-            maxExpand: 1000, maxSize: 20, macros: { ...parsed.macros }, globalGroup: false,
+            maxExpand: 1000, maxSize: 20, macros: { '\\mbox': '\\text{#1}', ...parsed.macros }, globalGroup: false,
             })).join('');
+            html = renderSegments(block.segments);
             if (block.kind === 'latex-heading') html = `<h${block.headingLevel}>${html}</h${block.headingLevel}>`;
             // Keep edits elsewhere from recompiling every unchanged formula.
             if (html.length + key.length < 1024 * 1024) {

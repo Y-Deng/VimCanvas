@@ -64,6 +64,7 @@ async function createRendererHarness({ realTimers = false } = {}) {
     refreshBuffer(){refreshes++;},onBuffer(fn){callbacks.buffer=fn;},onRedraw(fn){callbacks.redraw=fn;},onStatus(fn){callbacks.status=fn;},onZoom(fn){callbacks.zoom=fn;}}};
   let testRegistry;
   const sandbox={document,window,performance,marked,markedKatex,katex:require('katex'),
+    ...require('../src/markdown-math.cjs'),
     createPreviewRegistry(options){return testRegistry=createPreviewRegistry(options);},version:'test',
     DOMPurify:{sanitize:x=>x},mermaid:{initialize(){},render(){return new Promise(resolve=>diagramJobs.push(resolve));}},
     InlineDocumentCache,BufferSnapshotStore,...inline,...displaySettings,
@@ -281,7 +282,7 @@ async function run() {
   const latexDisplay=overlay.children.find(e=>e.className==='inline-block inline-latex-math');
   assert(latexInline&&latexDisplay);assert.match(latexInline.innerHTML,/katex/);
   assert.equal(latexDisplay.style.height,'114px');
-  assert.deepEqual(Array.from(plans.at(-1).ranges,r=>r.extraRows),[2,5]);
+  assert.deepEqual(Array.from(plans.at(-1).ranges,r=>r.extraRows),[2,5,2]);
   hook.resetMetrics();const planCount=plans.length;
   for(let col=0;col<10;col++){callbacks.buffer({...latexBuffer,text:undefined,cursorColumn:col});await tick();}
   assert.equal(hook.metrics().parses,0);assert.equal(hook.metrics().domCreates,0);assert.equal(plans.length,planCount);
@@ -357,7 +358,7 @@ async function run() {
     callbacks.buffer({...newBuffer,text,changedtick:end+1,mode:'i',cursorLine:lineCount-1,
       lineLayout:Array.from({length:lineCount},(_,line)=>({line,row:line,endRow:line+1}))});
     await tick();
-    assert.equal(document.querySelector('#preview-status').textContent,'markdown');
+    assert.equal(document.querySelector('#preview-status').textContent,'markdown', document.querySelector('#preview-status').title + ' at ' + JSON.stringify(text));
   }
   const complete={...newBuffer,text:newText,changedtick:newText.length+1,cursorLine:10,mode:'n',
     lineLayout:Array.from({length:11},(_,line)=>({line,row:line,endRow:line+1}))};

@@ -58,6 +58,7 @@ while lnum <= bottom do
       local height = vim.api.nvim_win_text_height(window, {start_row = lnum - 1, start_vcol = 0, end_row = lnum - 1})
       if height.fill == 0 then
         layout[#layout + 1] = {line = lnum - 1, row = pos.row - 1,
+          fullEndRow = pos.row - 1 + height.all + (imageRows[tostring(lnum - 1)] or 0),
           endRow = math.min(screenBottom, pos.row - 1 + height.all + (imageRows[tostring(lnum - 1)] or 0))}
       end
     end

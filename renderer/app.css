@@ -354,9 +354,11 @@ body {
 .inline-block[data-source-anchor] { pointer-events: auto; cursor: text; }
 .inline-block.inline-latex-inline {
   display: block;
-  white-space: pre-wrap;
-  line-height: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
 }
+.latex-reference { color: #91b6dc; }
 .inline-latex-math .katex-display { overflow: visible; }
 .inline-block.inline-latex-heading { padding: 4px 10px; overflow: auto; }
 .inline-latex-heading :is(h1, h2, h3, h4, h5, h6) {

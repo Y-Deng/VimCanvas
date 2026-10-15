@@ -19,14 +19,14 @@ async function run() {
   const { marked } = await import('marked');
   const { default: markedKatex } = await import('marked-katex-extension');
   marked.use({ gfm: true, breaks: false });
-  marked.use(markedKatex({ throwOnError: false, nonStandard: true }));
+  marked.use(require('../src/markdown-math.cjs').withBlockMathStart(markedKatex({ throwOnError: false, nonStandard: true })));
   const registry = createPreviewRegistry({ marked, katex: require('katex') });
   const scratch = path.join(root, 'work');
   fs.mkdirSync(scratch, { recursive: true });
   const folder = fs.mkdtempSync(path.join(scratch, 'markdown-new-'));
   const filename = path.join(folder, 'result.md');
   const spec = resolveBackend({ ...process.env, VIMCANVAS_PROFILE: 'lazyvim', VIMCANVAS_BACKEND: 'native' });
-  const proc = spawn(spec.command, [...spec.prefixArgs, ...spec.profile.args, '--headless', '--embed', '-n'], {
+  const proc = spawn(spec.command, [...spec.prefixArgs, ...spec.profile.args, '--cmd', 'let g:vimcanvas_release=1', '--headless', '--embed', '-n'], {
     cwd: folder, env: spec.profile.env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
   });
   proc.on('error', error => { process.stderr.write(error.stack + '\n'); process.exitCode = 1; });

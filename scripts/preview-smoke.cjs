@@ -7,7 +7,7 @@ async function run() {
   const { marked } = await import('marked');
   const { default: markedKatex } = await import('marked-katex-extension');
   marked.use({ gfm: true });
-  marked.use(markedKatex({ throwOnError: false, nonStandard: true }));
+  marked.use(require('../src/markdown-math.cjs').withBlockMathStart(markedKatex({ throwOnError: false, nonStandard: true })));
 
   const root = path.resolve(__dirname, '..');
   const markdown = await fs.readFile(path.join(root, 'examples', 'welcome.md'), 'utf8');

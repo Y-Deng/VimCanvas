@@ -33,6 +33,13 @@ function migrateLegacyUserData(appData, destination) {
 
 function configureUserData(app) {
   if (!app?.isPackaged) return { directory: app?.getPath?.('userData'), migrated: false, sources: [], errors: [] };
+  const explicit = app.commandLine?.getSwitchValue('user-data-dir');
+  if (explicit) {
+    if (!path.isAbsolute(explicit)) throw new Error('--user-data-dir requires an absolute path');
+    fs.mkdirSync(explicit, { recursive: true });
+    app.setPath('userData', explicit);
+    return { directory: explicit, migrated: false, sources: [], errors: [] };
+  }
   const appData = app.getPath('appData');
   const directory = path.join(appData, DATA_DIRECTORY);
   const result = migrateLegacyUserData(appData, directory);

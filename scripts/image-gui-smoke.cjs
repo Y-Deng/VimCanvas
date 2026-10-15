@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
-const output = path.resolve(process.env.VIMCANVAS_QA_OUTPUT || path.join(root, '../../work/vimcanvas-images-gui'));
+const output = path.resolve(process.env.VIMCANVAS_QA_OUTPUT || path.join(root, 'work/vimcanvas-images-gui'));
 fs.mkdirSync(output, {recursive:true});
 fs.cpSync(path.join(root,'examples/images'), path.join(output,'images'), {recursive:true});
 // A real PNG in addition to SVG: tiny deterministic raster fixture, not AI art.
@@ -64,6 +64,7 @@ async function run(win) {
   win.setSize(1000,650);
   await delay(200);
   assert(await evaluate(`(() => {const shell=document.querySelector('#canvas-shell').getBoundingClientRect();return [...document.querySelectorAll('.inline-image')].every(e=>{const r=e.getBoundingClientRect();return r.left>=shell.left && r.right<=shell.right+1 && r.bottom<=shell.bottom;});})()`));
+  await guiResult.settlePage(win);
   fs.writeFileSync(path.join(output,'images.png'),(await win.webContents.capturePage()).toPNG());
   assert.deepEqual(await evaluate('window.__imageErrors'),[]);
   assert.equal(fs.readFileSync(fixture,'utf8'),source+'\n');

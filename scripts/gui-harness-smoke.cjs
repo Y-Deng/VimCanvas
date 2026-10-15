@@ -16,8 +16,11 @@ let stderr = '';
 processStub.stderr = { write: text => { stderr += text; } };
 processStub.env = { VIMCANVAS_GUI_RESULT: receipt, VIMCANVAS_GUI_RUN_ID: 'test', VIMCANVAS_GUI_SCRIPT: 'test' };
 const exits = [], dialog = {};
+const app = new EventEmitter();
+app.exit = code => exits.push(code);
+app.quit = () => exits.push(0);
 const context = { module: { exports: {} }, process: processStub, console: { error() {} },
-  require: name => name === 'electron' ? { dialog, app: { exit: code => exits.push(code) } } : realRequire(name) };
+  require: name => name === 'electron' ? { dialog, app } : realRequire(name) };
 vm.runInNewContext(fs.readFileSync(source, 'utf8'), context, { filename: source });
 const helper = context.module.exports;
 const first = helper.freshProfile(output);

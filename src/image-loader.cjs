@@ -41,6 +41,7 @@ function imagePath(documentPath, href) {
 }
 
 function detectMime(bytes) {
+  if (/^%PDF-\d\.\d[\r\n\s]/.test(bytes.subarray(0, 16).toString('ascii'))) return 'application/pdf';
   if (bytes.length >= 24 && bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) {
     const width = bytes.readUInt32BE(16), height = bytes.readUInt32BE(20);
     if (!width || !height || width * height > 32 * 1024 * 1024) throw new Error('PNG 图片尺寸过大或无效（上限 3200 万像素）');
@@ -54,7 +55,7 @@ function detectMime(bytes) {
     if (bytes.length > 512 * 1024 || /<!DOCTYPE|<!ENTITY/i.test(bytes.toString('utf8'))) throw new Error('SVG 过大或含有不支持的文档声明');
     return 'image/svg+xml';
   }
-  throw new Error('不支持此图片内容；可使用 PNG、JPEG、GIF、WebP 或 SVG');
+  throw new Error('不支持此图片内容；可使用 PNG、JPEG、GIF、WebP、SVG 或 PDF');
 }
 
 class LocalImageLoader {

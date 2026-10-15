@@ -4,6 +4,7 @@ node_modules/
 /backups/
 renderer/bundle.js
 renderer/bundle.css
+renderer/pdf.worker.mjs
 dist/
 DISTRIBUTION_INVENTORY.json
 *.log

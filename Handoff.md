@@ -4,7 +4,9 @@
 
 在 Mac 上继续适配与打包，请优先完整阅读 [`MACOS_HANDOFF.md`](MACOS_HANDOFF.md)。
 它记录了当前代码基线、已确认的平台缺口、Mac 环境恢复顺序和验收标准。
-macOS 安装包和实机测试尚未完成；下面的 Windows RC5/RC4 历史记录不能当作 Mac 已通过的证据。
+macOS 原生 Apple Silicon 安装包入口及 RC4 本机验证已实现；RC5 已整合上游
+补全／浮窗修复，逐批验收见 `MACOS_VALIDATION.md`。下面的 Windows RC5/RC4
+历史记录不能当作对应 Mac 批次已通过的证据。
 
 ## 最新接手信息：2026-10-14 RC5
 

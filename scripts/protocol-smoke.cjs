@@ -3,13 +3,13 @@
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 const fs = require('node:fs');
-const { attach } = require('neovim');
+const { attachManagedNvim: attach } = require('../src/rpc-session.cjs');
 const assert = require('node:assert/strict');
 const { toIpcValue } = require('../src/rpc-values.cjs');
 
 const root = path.resolve(__dirname, '..');
-const nvimBinary = process.env.VIMCANVAS_NVIM
-  || path.join(root, 'vendor', 'nvim', 'nvim-win64', 'bin', 'nvim.exe');
+const spec = require('../src/backend-launch.cjs').resolveBackend({ ...process.env, VIMCANVAS_PROFILE: 'clean', VIMCANVAS_BACKEND: 'native' });
+const nvimBinary = spec.command;
 const example = path.join(root, 'examples', 'welcome.md');
 
 function delay(milliseconds) {
@@ -17,7 +17,8 @@ function delay(milliseconds) {
 }
 
 async function run() {
-  const processRef = spawn(nvimBinary, ['--clean', '--embed', '-n', example], {
+  const processRef = spawn(nvimBinary, [...spec.profile.args, '--headless', '--embed', '-n', example], {
+    env: spec.profile.env,
     cwd: root,
     stdio: ['pipe', 'pipe', 'pipe'],
     windowsHide: true,

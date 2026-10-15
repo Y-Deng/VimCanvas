@@ -20,8 +20,9 @@ const profileOptions = fresh ? { profileHome: path.join(fixture, 'fresh-runtime'
   userConfig: path.join(fixture, 'fresh-config/nvim') } : {};
 if (fresh) {
   fs.cpSync(path.join(root, 'config/lazyvim'), profileOptions.userConfig, { recursive: true });
-  const plugins = path.join(root, 'vendor/lazyvim/data/nvim-data/lazy');
-  fs.cpSync(plugins, path.join(profileOptions.profileHome, 'lazyvim/data/nvim-data/lazy'), {
+  const layout = require('../src/runtime-platform.cjs').runtimeLayout();
+  const plugins = path.join(root, layout.plugins);
+  fs.cpSync(plugins, path.join(profileOptions.profileHome, `lazyvim/data/${layout.dataName}/lazy`), {
     recursive: true, filter: file => !path.relative(plugins, file).split(path.sep)
       .some(part => ['.git', 'target', 'node_modules'].includes(part)),
   });

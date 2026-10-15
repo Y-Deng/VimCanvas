@@ -11,7 +11,7 @@ const { InlineDocumentCache } = require('../src/render-cache.cjs');
 async function run() {
   const { marked } = await import('marked');
   const { default: markedKatex } = await import('marked-katex-extension');
-  marked.use(markedKatex({throwOnError:false,nonStandard:true}));
+  marked.use(require('../src/markdown-math.cjs').withBlockMathStart(markedKatex({throwOnError:false,nonStandard:true})));
   const source = fs.readFileSync(path.join(__dirname, '../examples/welcome.tex'), 'utf8');
   let renders = 0;
   const countedKatex = {renderToString(...args){renders++;return katex.renderToString(...args);}};
@@ -76,14 +76,28 @@ async function run() {
     String.raw`\begin{gather*}a=b\\c=d\end{gather*}`]) assert.equal(parsed(text).blocks.length,1,text);
   assert.equal(parsed('中文 $x$ <script>alert(1)</script>').blocks[0].html.includes('<script>'),false);
   assert.match(parsed('中文 $x$ <script>').blocks[0].html,/&lt;script&gt;/);
-  for(const text of [String.raw`\textbf{not supported} $x$`, '% $ignored$',
+  for(const text of [String.raw`\unknowntext{not supported} $x$`, '% $ignored$',
     '\\begin{verbatim}\n$x$\n\\end{verbatim}', '\\begin{minted}{tex}\n$x$\n\\end{minted}',
     String.raw`\verb|$x$|`, '$unfinished', String.raw`\[unfinished`, String.raw`\[\unknowncommand{x}\]`,
     String.raw`\newcommand{\a}{$x$}`, String.raw`\includegraphics{\someMacro.png}`]) {
     assert.equal(parsed(text).blocks.length,0,text);
   }
   const literal = parsed('Before\n\\begin{verbatim}\n$x$\n\\end{verbatim}\n$y$');
-  assert.equal(literal.blocks[0].start,4);
+  assert.deepEqual(literal.blocks.map(b=>b.start),[0,4]);
+  const paragraph = parsed('Plain first sentence\ncontinues with $x$ and \\textbf{bold}.\nSee~\\cite{key1,key2} and \\eqref{eq:a}.\n\nNext paragraph.');
+  assert.deepEqual(paragraph.blocks.map(b=>[b.start,b.end]),[[0,2],[4,4]]);
+  assert.match(paragraph.blocks[0].html,/<strong>bold<\/strong>/);
+  assert.match(paragraph.blocks[0].html,/\[key1,key2\]/);
+  assert.match(paragraph.blocks[0].html,/\(eq:a\)/);
+  assert.equal(parsed(String.raw`{\it italic} and \textbf{nested \emph{style}}`).blocks.length,1);
+  assert.equal(parsed(String.raw`\constructor{bad}`).blocks.length,0);
+  assert.equal(parsed(String.raw`\input{secret} $x$`).blocks.length,0);
+  assert.equal(parsed(String.raw`$\mbox{where } x$`).diagnostics.length,0);
+  const labels = parsed(String.raw`\begin{align}x&=y\label{eq:{nested}}\\y&=z\end{align}`);
+  assert.equal(labels.blocks.length,1); assert.deepEqual(labels.diagnostics,[]);
+  assert.equal(parsed(String.raw`\[x\label{unclosed\]`).blocks.length,0);
+  assert.equal(parsed('\\begin{abstract}\nText $x$.\n\\end{abstract}').blocks[0].start,1);
+  console.log('PASS complete plain/multiline paragraphs, nested styles, visible reference keys, balanced math labels and mbox compatibility');
   assert.equal(parsed('\\newcommand{\\test}{\n$x$\n}\n$y$').blocks[0].start,3);
   assert.equal(parsed('\\newcommand{\\test}\n{\n$x$\n}\n$y$').blocks[0].start,4);
   assert.equal(parsed('\\'.repeat(40000)).blocks.length,0);

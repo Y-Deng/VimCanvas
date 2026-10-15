@@ -10,6 +10,11 @@ function write() {
   fs.writeFileSync(destination, JSON.stringify(result, null, 2));
 }
 write();
+// macOS deliberately stays alive after closing its last window. A one-window
+// test must explicitly finish; lifecycle tests opt out to exercise Dock reopen.
+require('electron').app.on('window-all-closed', () => {
+  if (process.platform === 'darwin' && !result.keepAlive) require('electron').app.quit();
+});
 function fail(error) {
   result.passed = false; result.error = error?.stack || String(error);
   result.failed = new Date().toISOString(); write();
@@ -28,6 +33,18 @@ for (const method of ['showMessageBox', 'showMessageBoxSync', 'showOpenDialog', 
 }
 module.exports.pass = () => { if (result.error) return; result.passed = true; result.completed = new Date().toISOString(); write(); };
 module.exports.fail = fail;
+module.exports.keepAlive = () => { result.keepAlive = true; };
+module.exports.settlePage = async win => {
+  await win.webContents.executeJavaScript(`(async () => {
+    await document.fonts.ready;
+    // Missing-file fixtures deliberately keep a source-less <img> alongside
+    // the visible error. Only actual image payloads can be decoded.
+    await Promise.all([...document.querySelectorAll('.inline-preview img[src]')].map(image => image.decode()));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  })()`);
+  // capturePage can precede the compositor even after DOM image decode.
+  await new Promise(resolve => setTimeout(resolve, 120));
+};
 module.exports.freshProfile = output => {
   // Keep failed-run recovery data, but never reuse it as the next run's input.
   fs.mkdirSync(output, { recursive: true });

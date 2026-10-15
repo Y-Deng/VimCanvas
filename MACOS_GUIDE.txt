@@ -1,0 +1,59 @@
+VimCanvas 1.0.0-rc.6 — macOS 小范围测试候选包
+
+RC6 修复论文 LaTeX 的 label/mbox 兼容、多行段落与动态预览高度，
+支持本地 PDF 插图的离线第一页预览。保留 RC5 的补全修复和用户资料。
+仍是原位子集预览，不代替完整 TeX 编译；引用显示键名、不伪造编号。
+
+RC5 包含补全菜单／插件浮窗的局部遮挡修复：仅让出被遮挡的预览块，
+其余 Markdown/LaTeX 预览保持显示；关闭浮层后恢复原节点。
+
+本批次为原生 Apple Silicon arm64；未验证 Intel、Rosetta 或 Universal。
+最低系统声明为 macOS 13.0（Electron 44 的要求）；实际验证系统见 MACOS_VALIDATION.md。
+使用 ad-hoc 本地签名，未进行 Developer ID 签名或 Apple 公证。
+
+安装
+打开 DMG，把 VimCanvas.app 拖到 Applications，或用户可写的应用目录。
+也可以解压 ZIP，再移动 VimCanvas.app。完整保留 .app 内部内容。
+只保留应用目录中的一份 .app；验包或解压产生的多份 .app 可能被系统搜索
+登记成重复应用。确认安装成功后将多余副本移入废纸篓，DMG/ZIP 可保留备份。
+首次打开若被 Gatekeeper 拦截，按系统“隐私与安全性”中单个应用的
+“仍要打开”提示处理。不要关闭 Gatekeeper/SIP，也不要移除整个目录的隔离属性。
+官方说明：https://support.apple.com/en-gb/102445
+无可用“仍要打开”时请报告系统原文；本候选包不保证跨 Mac 顺畅分发。
+
+运行
+无需安装宿主 Node.js、Neovim 或 LazyVim。内置锁定的 Neovim 0.12.6、
+LazyVim 16.0.1 及 32 个插件源码。核心编辑/预览可离线首启。
+内置 fd、rg、fzf、lazygit 和 tree-sitter；Git 本身不随包提供。
+Git/版本管理操作需要用户自行提供 Git。额外 LSP、解析器和原生补全组件
+不会首次启动自动下载，须用户明确选择安装。
+
+Cmd+O 打开文件，Cmd+Shift+O 打开文件夹，Cmd+N 新建，Cmd+S 保存。
+Cmd+C/X/V 操作选区和剪贴板；设置输入框保留系统文字编辑行为。
+Cmd+加号/减号/0 缩放，Neovim 原有 Ctrl 映射保留。
+Finder“打开方式”、拖入 Dock 图标、窗口内拖放均可打开文件。
+安装只声明 Markdown/LaTeX 文件关联，不主动修改系统默认编辑器。
+红色关闭按钮关闭窗口；Dock 点击重新开窗；Cmd+Q 退出整个应用。
+未保存内容退出时可以保存、放弃或取消。恢复副本不会覆盖原文档。
+
+数据、备份、修复和卸载
+安装版通过 Electron appData API 定位数据，通常在：
+~/Library/Application Support/VimCanvas
+config/nvim 保存用户键位和配置，profiles 保存版本化可写插件/缓存，
+recovery 保存未保存内容，desktop.json 保存界面设置。
+.app 内只有只读种子，不向挂载 DMG 或应用目录写设置。
+工具菜单可打开实际目录、修复运行时及查看恢复副本。
+升级时退出应用后替换 .app；配置、设置与恢复记录继续保留。
+备份应复制整个用户数据目录。卸载只移除 .app，不主动删除用户资料。
+源码开发模式：Neovim 配置和数据在仓库 vendor/lazyvim；GUI 设置的实际
+目录可在“工具 → 打开恢复与日志目录”查看，与安装版分开。
+高级测试可显式传入 --user-data-dir=/absolute/path，创建独立 profile；
+此时不迁移真实用户目录。必须使用绝对路径及等号形式。
+
+许可和诊断
+在 Finder 对 .app 选择“显示包内容”，Contents/Resources 内有
+THIRD_PARTY_NOTICES.txt、DISTRIBUTION_INVENTORY.json 和本指南。
+Lua 插件完整源码和许可证在 Contents/Resources/runtime/vendor 内。
+请随反馈提供 macOS/芯片型号、应用版本、重现步骤、菜单“复制诊断报告”
+的结果（含本机路径，不含文档正文）。真实中文 IME、外接显示器、另一台
+干净 Mac 与覆盖安装验收须按报告逐项确认，自动 GUI 测试不代替这些项目。

@@ -22,7 +22,42 @@ files:
   - THIRD_PARTY_NOTICES.txt
   - TESTING_GUIDE.txt
   - DISTRIBUTION_INVENTORY.json
+  - MACOS_GUIDE.txt
 afterPack: ./scripts/after-pack.cjs
+mac:
+  target:
+    - target: dmg
+      arch: [arm64]
+    - target: zip
+      arch: [arm64]
+  category: public.app-category.developer-tools
+  minimumSystemVersion: '13.0'
+  icon: work/VimCanvas.icns
+  identity: '-'
+  hardenedRuntime: false
+  notarize: false
+  # These binaries are already ad-hoc signed before manifest hashing.
+  signIgnore: 'Contents/Resources/runtime/'
+  fileAssociations:
+    - ext: [md, markdown]
+      name: Markdown document
+      role: Editor
+      rank: Alternate
+    - ext: [tex]
+      name: LaTeX source
+      role: Editor
+      rank: Alternate
+dmg:
+  sign: false
+  title: '${productName} ${version}'
+  contents:
+    - x: 150
+      y: 160
+      type: file
+    - x: 430
+      y: 160
+      type: link
+      path: /Applications
 win:
   target:
     - target: nsis

@@ -1,4 +1,4 @@
-VimCanvas 0.3.0 — 原位预览插件接口（2026-10-11）
+VimCanvas RC6 — 原位预览插件接口（2026-10-14）
 
 1. 数据流与责任边界
 
@@ -38,6 +38,11 @@ document 含 text、bufferId、changedtick、filePath、filetype 等字段。
 start/end：从 0 开始、包含末行的源码行号，不能使用屏幕行号。
 source：该块原始内容，是缓存标识的一部分，不可使用变动的屏幕坐标。
 extraRows：额外虚拟行数，0..11；宿主还会按窗口高度限制。
+RC6 宿主对 latex-* 块额外测量实际 HTML 高度并发送 heightRows（1..128）。
+Lua 以总预览高度减去原生换行高度来分配虚拟行；不再套用半窗口上限。
+超过 128 行的测量结果保留源码。窗口宽度、字号、字体加载触发重新测量，
+同一内容/宽度/字体下的光标移动不重测。lineLayout.fullEndRow 保留完整高度，
+endRow 仍为可见边界；覆盖层保持完整布局，再裁剪到编辑窗口内部。
 html：可选预先生成的 HTML；否则首次创建节点时调用 render(block)。
 renderKey：可选外部依赖指纹（如宏定义），变化时重新生成块节点。
 kind=image：images 为 [{href,alt,title}]，走受限本地加载器。
@@ -77,11 +82,16 @@ LaTeX 扫描提取结构标题、数学片段和独立的 includegraphics 行，
 支持 part/chapter/section/subsection/subsubsection/paragraph/subparagraph 标题，
 含星号、可选短标题、最多 65 行的多行参数及尾随 label；标题加粗、按层级改变字号。
 显示完整标题，不生成章节编号或解释目录；进入整个标题块会显示可编辑源码。
-标题内支持简单行内数学；其他正文控制命令保守回退源码，不隐藏未识别的内容。
+标题内支持行内数学和下述文本样式；未知控制命令保守回退源码。
 完整文档按独占一行的 begin/end{document} 确定正文；无 begin 时作为片段。
-支持单行 $...$/\(...\)，独立 $$...$$/\[...\]，equation/align/gather 及星号环境。
+支持段落内 $...$/\(...\)，独立 $$...$$/\[...\]，equation/align/gather 及星号环境。
 align/gather 转为 aligned/gathered 片段；不生成全文编号或交叉引用。
-前后混有未支持的正文控制命令时，整行保留源码，避免产生错误排版。
+RC6 将空行/结构边界之间的物理行合并为段落；纯文本也预览。
+支持 textbf/textit/emph/texttt/textrm/textnormal/textsf/underline/mbox、
+简单分组样式 it/bf/rm/tt/em、转义符号和不换行空格。cite/citep/citet、
+ref/eqref/pageref 只展示键名并给出提示，不伪造文献或交叉引用编号。
+数学中的 label 按平衡参数移除，mbox 映射为 KaTeX text；不修改源码。
+段落含未支持命令或不完整公式时，整段保留源码。
 导言区中简单、无条件、花括号命令名的 newcommand/renewcommand/providecommand
 可提取为 KaTeX 宏；默认参数、条件定义、包语义、跨文件和正文内定义不解释。
 仅支持声明时已经明确写出的简单宏展开，不保证一般 TeX 宏语义。
@@ -90,13 +100,22 @@ align/gather 转为 aligned/gathered 片段；不生成全文编号或交叉引�
 KaTeX trust=false、strict=error、maxExpand=1000、maxSize=20；解析失败保留源码。
 文档上限 2 MiB，公式扫描上限 16 KiB，超限内容不预览。
 不扩展 Electron Node 权限，不放开 CSP 网络连接。HTML 文本必须转义。
-includegraphics 的尺寸选项暂不解释；需要显式 PNG/JPEG/GIF/WebP/SVG 扩展名。
-PDF/EPS 图、省略扩展名、graphicspath、图片宏路径和 WSL 文件桥接暂不支持。
+includegraphics 的尺寸选项暂不解释；需要显式 PNG/JPEG/GIF/WebP/SVG/PDF 扩展名。
+PDF 使用固定版本 PDF.js 绘制第一页，字体/CMap 内置，无额外网络权限，
+不执行 PDF 脚本、链接、附件或表单。EPS 图、省略扩展名、graphicspath、
+图片宏路径和 WSL 文件桥接暂不支持。
 当前文件同目录/子目录、容量上限与链接拒绝策略继承 IMAGE_SUPPORT.txt。
 图像加载失败有可见占位提示；公式失败直接保留源码并显示底栏诊断。
 样例的 SVG 是浏览器预览示例；编译论文仍应按实际 TeX 引擎的格式要求处理。
 
-5. 本轮验证
+5. RC6 验证与历史边界
+
+RC6 增加 scripts/latex-paper-gui-smoke.cjs，覆盖论文级长段落、预览字号、
+宽窄窗口/80%缩放、原生换行、整段源码点击、label/mbox、PDF 实际像素和
+坏 PDF 回退。固定测试使用合成文档，不把用户论文加入仓库；可通过
+VIMCANVAS_PAPER 显式指定本地论文，只在临时副本中测试并核对原件哈希/mtime。
+本机 Mac 验收和失败重试以 MACOS_VALIDATION.md 为准。
+以下保留早期 0.3.0 Windows 实施记录，不是 RC6 当前 GUI 状态：
 
 已验证：LaTeX 子集解析、真实 KaTeX HTML、注释/代码排除、不完整公式回退、
 宏依赖失效、HTML 转义、宏展开上限、提供器启停/扩展/格式切换。

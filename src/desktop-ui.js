@@ -56,5 +56,12 @@ export function installDesktopUi({ focusInput, resetBackend, refreshImages }) {
   api.onDesktopState(receive);
   api.onBackendReset(resetBackend);
   api.onImagesChanged(refreshImages);
+  api.onEditAction(name => {
+    if (!['copy', 'cut', 'paste', 'undo', 'redo', 'select-all'].includes(name)) return;
+    const focused = document.activeElement;
+    if (focused?.id !== 'ime-input' && focused?.matches('input, textarea, [contenteditable="true"]')) {
+      api.desktop('native-edit', name).then(result => { if (!result.ok) show(result.message); });
+    } else action(name);
+  });
   api.desktop('state').then(result => { if (result.ok) receive(result.value); });
 }
