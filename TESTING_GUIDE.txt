@@ -1,15 +1,16 @@
-VimCanvas 1.0.0-rc.6 - 小范围测试源码
+VimCanvas 1.0.0-rc.7 - 小范围测试源码
 
-RC6 增加 npm run test:paper-gui：长段落/字体/缩放/PDF 插图安全回归。
+RC7 增加 npm run test:installer：真实静默安装 NSIS，并复核安装目录中全部运行时文件和 SHA-256。
+RC6 增加的 npm run test:paper-gui 继续覆盖长段落/字体/缩放/PDF 插图安全回归。
 macOS 安装包与验收见 MACOS_GUIDE.txt、MACOS_VALIDATION.md。
-下面 Windows 安装说明对应最近已交付 RC5；尚未验证 Windows RC6。
+下面 Windows 安装说明对应 RC7 小范围分发候选版。
 2026-10-13
 
 2026-10-14 macOS 入口：macOS 用户请阅读 MACOS_GUIDE.txt；本机候选包验收
 见 MACOS_VALIDATION.md。以下内容为 Windows 测试说明，不代表 Mac 验收结果。
 
 这是未签名的发布候选版，供受邀用户测试。当前支持目标为 Windows 11 x64；
-Windows 10、ARM64、macOS 和 WSL 不是本轮已验收平台。
+Windows 10、ARM64 和 WSL 不是本轮已验收平台，macOS 使用独立候选包。
 小范围测试不要求购买签名证书或部署自动更新。正式版 v1.0.0 暂未发布。
 
 拿到文件后
@@ -83,3 +84,4 @@ VimCanvas 原创代码的 UNLICENSED 标记不会取代第三方组件的许可�
 LaTeX 为原位预览 Beta，不是完整 PDF 编译器；复杂分屏/插件遮挡可回退源码。
 语言服务器按需安装，核心编辑与预览无需安装它们。没有自动更新。
 在实际人工验收和远端 CI 通过前，不将此包标记为稳定 v1.0.0。
+

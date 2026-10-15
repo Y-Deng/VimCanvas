@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 const layout = require('../src/runtime-platform.cjs').runtimeLayout();
+const { shouldCopyRuntimePath, validateRuntimePaths } = require('../src/runtime-copy-filter.cjs');
 const work = path.join(root, 'work');
 fs.mkdirSync(work, { recursive: true });
 const stage = fs.mkdtempSync(path.join(work, 'runtime-stage-'));
@@ -28,7 +29,7 @@ if (layout.platform === 'darwin') {
 const binary = path.join(root, layout.nvim);
 const version = spawnSync(binary, ['--version'], { encoding: 'utf8', windowsHide: true });
 if (version.status !== 0 || !version.stdout.startsWith('NVIM v0.12.6')) throw new Error('需要锁定的 Neovim 0.12.6');
-function copy(source, destination) {
+function copy(source, destination, { plugin = false } = {}) {
   const sourceRoot = fs.realpathSync(path.join(root, source));
   function checkLinks(directory) {
     for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
@@ -42,7 +43,7 @@ function copy(source, destination) {
   }
   checkLinks(sourceRoot);
   fs.cpSync(path.join(root, source), path.join(stage, destination), { recursive: true, dereference: true,
-    filter: p => !p.split(path.sep).some(part => ['.git', '.github', 'node_modules'].includes(part)) && !/\.(?:log|swp|swo|zip|gz)$/i.test(p) });
+    filter: candidate => shouldCopyRuntimePath(sourceRoot, candidate, { plugin }) });
 }
 for (const [name, pin] of Object.entries(locked)) {
   const directory = path.join(pluginRoot, name);
@@ -53,7 +54,7 @@ for (const [name, pin] of Object.entries(locked)) {
   const untracked = spawnSync('git', ['-C', directory, 'ls-files', '--others', '--exclude-standard'], { encoding: 'utf8' });
   if (untracked.status !== 0 || untracked.stdout.trim()) throw new Error(`插件 ${name} 有未跟踪文件；发布前需单独审核`);
   sourceManifest.plugins[name] = pin.commit;
-  copy(`${layout.plugins}/${name}`, `${layout.plugins}/${name}`);
+  copy(`${layout.plugins}/${name}`, `${layout.plugins}/${name}`, { plugin: true });
 }
 copy(layout.nvimRoot, layout.nvimRoot);
 copy('config/lazyvim', 'vendor/lazyvim/config/nvim');
@@ -97,6 +98,7 @@ function walk(directory, relative = '') {
   }
 }
 walk(stage);
+validateRuntimePaths(sourceManifest.files, process.platform);
 sourceManifest.id = crypto.createHash('sha256').update(JSON.stringify(sourceManifest)).digest('hex').slice(0, 24);
 fs.writeFileSync(path.join(stage, 'manifest.json'), JSON.stringify(sourceManifest, null, 2));
 const destination = path.join(work, 'release-runtime');
@@ -105,3 +107,4 @@ fs.renameSync(stage, destination);
 require('./third-party-notices.cjs');
 require('./license-inventory.cjs');
 console.log(`Staged offline runtime ${sourceManifest.id}: ${sourceManifest.files.length} files; ${Object.keys(locked).length} pinned plugins`);
+
