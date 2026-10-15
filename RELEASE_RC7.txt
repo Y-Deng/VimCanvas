@@ -1,0 +1,33 @@
+VimCanvas 1.0.0-rc.7 - Windows x64 small-group release candidate
+2026-10-15
+
+Purpose
+-------
+RC7 replaces the Windows RC6 installer. RC6 must not be redistributed: NSIS
+could omit three non-runtime grug-far.nvim test snapshots with 258-character
+installed paths, and first launch then rejected the incomplete runtime.
+
+Fix
+---
+- Plugin top-level test/test fixtures are excluded from the offline runtime.
+- Windows release staging rejects relative runtime paths longer than 140 chars.
+- The staged runtime has 7,284 files and a longest relative path of 117 chars.
+- The CI release gate performs a real silent NSIS installation into a long
+  per-user path and validates every installed file against manifest SHA-256.
+- The installer test uninstalls its disposable test copy after verification.
+
+Distribution gate
+-----------------
+The EXE and portable ZIP are distributable to the invited Windows 11 x64 test
+group only when the same GitHub Actions run passes all of these gates:
+1. npm clean install and pinned offline runtime setup.
+2. 21 backend suites.
+3. Core Electron GUI regression suites.
+4. Dependency/license inventory.
+5. NSIS plus ZIP packaging and SHA256SUMS generation.
+6. Real NSIS installation with all installed runtime hashes verified.
+7. Packaged Neovim/LazyVim startup, repair and portable ZIP verification.
+
+The build remains unsigned and has no automatic updater. Windows may display a
+SmartScreen warning. This is an RC for small-group testing, not stable v1.0.0.
+
