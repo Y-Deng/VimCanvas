@@ -22,7 +22,9 @@ function runtimeLayout(platform = process.platform, arch = process.arch) {
 function electronExecutable(root, platform = process.platform) {
   const entry = platform === 'darwin' ? 'Electron.app/Contents/MacOS/Electron'
     : platform === 'win32' ? 'electron.exe' : 'electron';
-  return path.join(root, 'node_modules/electron/dist', entry);
+  const pathApi = platform === 'win32' ? path.win32 : path.posix;
+  return pathApi.join(root, 'node_modules/electron/dist', entry);
 }
 
 module.exports = { runtimeLayout, electronExecutable };
+
