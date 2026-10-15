@@ -1,6 +1,6 @@
-# VimCanvas 1.0.0-rc.6
+# VimCanvas 1.0.0-rc.7
 
-当前为 RC6 私密小范围测试候选版，不是稳定 `v1.0.0`。RC6 修复 LaTeX 论文的命令兼容、段落合并及高度，新增离线 PDF 插图第一页预览。Windows x64 最新已交付版本仍见 [RELEASE_RC5.txt](RELEASE_RC5.txt)，不能将本机 Mac 验证等同于 Windows RC6 通过。macOS 安装说明见 [MACOS_GUIDE.txt](MACOS_GUIDE.txt)，各批次实际验收及限制见 [MACOS_VALIDATION.md](MACOS_VALIDATION.md)。macOS 包为 ad-hoc 签名，未公证；Intel/Universal 和其他系统版本未验收。
+当前为 RC7 私密小范围测试候选版，不是稳定 `v1.0.0`。RC7 修复 Windows NSIS 安装器遗漏超长插件测试快照、导致首次启动完整性校验失败的问题；发布流水线现在会真正静默安装 EXE，并逐个复核已安装运行时文件和哈希。RC6 的 LaTeX 论文命令兼容、段落合并、动态高度及离线 PDF 插图第一页预览均保留。Windows x64 交付说明见 [RELEASE_RC7.txt](RELEASE_RC7.txt)。macOS 安装说明见 [MACOS_GUIDE.txt](MACOS_GUIDE.txt)，各批次实际验收及限制见 [MACOS_VALIDATION.md](MACOS_VALIDATION.md)；Mac 包仍为 ad-hoc 签名且未公证。
 
 macOS 源码恢复、测试与打包（Node.js >=22.13，Git、Command Line Tools）：
 
@@ -334,3 +334,4 @@ examples/welcome.md      默认可编辑示例
 scripts/install-nvim.ps1 Windows 便携 Neovim 安装器
 scripts/check-demo.cjs   环境自检
 ```
+
