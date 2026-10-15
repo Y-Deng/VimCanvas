@@ -1,0 +1,20 @@
+name: Export RC6 main commit object
+on:
+  push:
+    branches: [codex/latex-preview-rc6]
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Print signed main commit object
+        run: |
+          git fetch origin main
+          echo BEGIN_COMMIT_BASE64
+          git cat-file commit origin/main | base64 -w0
+          echo
+          echo END_COMMIT_BASE64
